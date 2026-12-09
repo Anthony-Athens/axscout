@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import SampleBadge from "@/components/matchups/SampleBadge";
-import { pct, rate } from "@/components/matchups/format";
+import { pct, rate } from "@/lib/format";
 import Badge from "@/components/ui/Badge";
 import PitchTypeChip from "@/components/ui/PitchTypeChip";
 import TeamChip from "@/components/ui/TeamChip";

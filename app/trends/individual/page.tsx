@@ -11,7 +11,8 @@ import type { StatDelta } from "@/components/ui/Stat";
 import TeamChip from "@/components/ui/TeamChip";
 import { createPageMetadata } from "@/lib/metadata";
 import { createClient } from "@/lib/supabase/server";
-import { chartData, num, signed, weeklyLeagueAverage } from "@/lib/trends";
+import { MISSING, num as formatNum, rate, signed, toNumber, type Numberish } from "@/lib/format";
+import { chartData, weeklyLeagueAverage } from "@/lib/trends";
 
 export const metadata = createPageMetadata({
   title: "Player Trends",
@@ -76,23 +77,20 @@ type TeamPitchingWeekly = {
   avg_spin_rate: number | null;
 };
 
-function fixed(value: unknown, digits: number, dropLeadingZero = false) {
-  const number = num(value);
-  if (number === null) return "--";
-  const text = number.toFixed(digits);
-  return dropLeadingZero ? text.replace(/^(-?)0\./, "$1.") : text;
+function fixed(value: Numberish, digits: number, dropLeadingZero = false) {
+  return dropLeadingZero ? rate(value, digits) : formatNum(value, digits);
 }
 
 /** Latest week minus season value. */
 function weekDelta(
   weekly: Array<{ value: number | null }>,
-  season: unknown,
+  season: Numberish,
   digits: number,
   higherIsBetter = true,
   dropLeadingZero = false
 ): StatDelta | undefined {
   const latest = [...weekly].reverse().find((point) => point.value !== null)?.value ?? null;
-  const base = num(season);
+  const base = toNumber(season);
   if (latest === null || base === null) return undefined;
   const diff = latest - base;
   const label = signed(diff, digits);
@@ -289,26 +287,25 @@ export default async function IndividualTrendsPage({
 
   const offenseMetrics: PanelMetric[] = offenseSeason
     ? [
-        { label: "Plate appearances", value: offenseSeason.plate_appearances ?? "--" },
+        { label: "Plate appearances", value: offenseSeason.plate_appearances ?? MISSING },
         { label: "Batting avg", value: fixed(offenseSeason.batting_average, 3, true) },
         { label: "OBP", value: fixed(offenseSeason.obp, 3, true) },
         { label: "SLG", value: fixed(offenseSeason.slg, 3, true) },
-        { label: "Home runs", value: offenseSeason.home_runs ?? "--" },
+        { label: "Home runs", value: offenseSeason.home_runs ?? MISSING },
         { label: "Exit velocity", value: fixed(offenseSeason.avg_exit_velocity, 1), unit: "mph" },
       ]
     : [];
 
-  const hasEra = num(pitchingSeason?.era) !== null;
+  const hasEra = toNumber(pitchingSeason?.era) !== null;
   const pitchingMetrics: PanelMetric[] = pitchingSeason
     ? [
-        hasEra
-          ? { label: "Strikeouts", value: pitchingSeason.strikeouts ?? "--" }
-          : { label: "ERA", value: "--", helperText: "Coming soon" },
+        // Strikeouts is the lead metric when there's no ERA, so it isn't repeated here.
+        ...(hasEra ? [{ label: "Strikeouts", value: pitchingSeason.strikeouts ?? MISSING }] : []),
         { label: "WHIP", value: fixed(pitchingSeason.whip, 2) },
-        { label: "Batters faced", value: pitchingSeason.batters_faced ?? "--" },
-        { label: "Walks", value: pitchingSeason.walks ?? "--" },
-        { label: "Hits allowed", value: pitchingSeason.hits_allowed ?? "--" },
-        { label: "HR allowed", value: pitchingSeason.home_runs_allowed ?? "--" },
+        { label: "Batters faced", value: pitchingSeason.batters_faced ?? MISSING },
+        { label: "Walks", value: pitchingSeason.walks ?? MISSING },
+        { label: "Hits allowed", value: pitchingSeason.hits_allowed ?? MISSING },
+        { label: "HR allowed", value: pitchingSeason.home_runs_allowed ?? MISSING },
         {
           label: "Pitch speed",
           value: fixed(pitchingSeason.avg_pitch_speed, 1),
@@ -367,7 +364,7 @@ export default async function IndividualTrendsPage({
                 lead={
                   hasEra
                     ? { label: "ERA", value: fixed(pitchingSeason.era, 2) }
-                    : { label: "Strikeouts", value: pitchingSeason.strikeouts ?? "--" }
+                    : { label: "Strikeouts", value: pitchingSeason.strikeouts ?? MISSING }
                 }
                 metrics={pitchingMetrics}
               />

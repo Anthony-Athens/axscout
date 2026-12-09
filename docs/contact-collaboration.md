@@ -15,10 +15,10 @@ None of these variables should use the `NEXT_PUBLIC_` prefix.
 ## Submission flow
 
 1. The browser submits the structured form to `POST /api/contact`.
-2. The route validates required fields, the inquiry type, email format, field lengths, and a hidden honeypot.
+2. The route rate-limits by IP (5 per hour; see [Contact Email Delivery](contact-email.md#abuse-protection)), then validates required fields, the inquiry type, email format, field lengths, and a hidden honeypot.
 3. The route reads the current Supabase user when a session exists and adds the user ID and account email to the owner notification.
-4. Resend delivers the full inquiry to `CONTACT_TO_EMAIL`.
-5. A confirmation email is sent to the submitter. A confirmation failure is logged but does not turn a successfully delivered inquiry into an error.
+4. Resend delivers the full inquiry to `CONTACT_TO_EMAIL`, with the submitter's address as `reply_to`.
+5. Nothing is sent to the submitter. The typed address is unverified, so a confirmation email would let the form be used to email strangers.
 
 The route includes the submitted timestamp, contact details, optional organization and page context, and the full message. Resend credentials never reach the browser.
 
@@ -30,8 +30,8 @@ Submissions are currently delivered by email and are not stored in Supabase. The
 
 - Verify the sending domain in Resend before launch.
 - Set `CONTACT_FROM_EMAIL` to a verified address on that domain.
-- Submit one inquiry of each important type after deployment and confirm both owner and submitter delivery.
-- Monitor server logs for Resend delivery failures and confirmation warnings.
+- Submit one inquiry of each important type after deployment and confirm owner delivery.
+- Monitor server logs for Resend delivery failures and rate-limit store warnings.
 
 ## Future improvements
 

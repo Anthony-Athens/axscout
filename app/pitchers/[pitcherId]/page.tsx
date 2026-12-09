@@ -16,7 +16,7 @@ import {
   getSimilarPitchers,
 } from "@/lib/data/pitchers";
 import { createPageMetadata } from "@/lib/metadata";
-import { formatPct } from "@/lib/pitcher-explorer";
+import { num, pct } from "@/lib/format";
 
 type Props = { params: Promise<{ pitcherId: string }> };
 
@@ -96,7 +96,7 @@ export default async function PitcherProfilePage({ params }: Props) {
                     </Link>
                   </div>
                   <Badge tone="accent" className="tabular-nums">
-                    {formatPct(similar.similarityScore)}
+                    {pct(similar.similarityScore)}
                     <span className="sr-only"> similarity</span>
                   </Badge>
                 </div>
@@ -125,7 +125,7 @@ export default async function PitcherProfilePage({ params }: Props) {
 
       <p className="text-xs text-fg-subtle">
         Model {profile.modelVersion ?? "not assigned"} · features {profile.featureVersion} · outlier score{" "}
-        {profile.outlierScore?.toFixed(2) ?? "—"} · refreshed {new Date(profile.refreshedAt).toLocaleString()}
+        {num(profile.outlierScore, 2)} · refreshed {new Date(profile.refreshedAt).toLocaleString()}
       </p>
     </div>
   );

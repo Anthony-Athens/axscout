@@ -24,11 +24,10 @@ import {
   tooltipCursor,
 } from "@/lib/chart-theme";
 import type { PitcherMapPoint } from "@/lib/data/pitchers";
+import { pct } from "@/lib/format";
 
 type PitcherMapChartProps = { points: PitcherMapPoint[] };
 type DotProps = { cx?: number; cy?: number; fill?: string; payload?: PitcherMapPoint };
-
-const pct = (value: number | null) => (value === null ? "—" : `${(value * 100).toFixed(1)}%`);
 
 export default function PitcherMapChart({ points }: PitcherMapChartProps) {
   const router = useRouter();

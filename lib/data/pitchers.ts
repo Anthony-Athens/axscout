@@ -1,5 +1,12 @@
 import "server-only";
 
+import {
+  DEFAULT_MIN_PITCHES,
+  parseSort,
+  sortPitchers,
+  type PitcherExplorerSearch,
+  type PitcherSortKey,
+} from "@/lib/pitcher-explorer";
 import { createClient } from "@/lib/supabase/server";
 
 export type PitcherProfile = {
@@ -117,16 +124,183 @@ async function hydrateProfiles(rows: ProfileRow[]): Promise<PitcherProfile[]> {
   });
 }
 
+const PROFILE_COLUMNS =
+  "mlb_player_id,season,period_start,period_end,total_pitches,starter_share,primary_pitch_type,primary_pitch_usage,secondary_pitch_type,fastball_velocity,overall_whiff_rate,overall_csw_rate,overall_xwoba_allowed,primary_archetype_id,archetype_probability,outlier_score,map_x,map_y,feature_version,model_version,refreshed_at";
+
 export async function listPitchers(): Promise<DataResult<PitcherProfile[]>> {
   const supabase = await createClient();
-  const { data, error } = await supabase.from("pitcher_profiles").select("mlb_player_id,season,period_start,period_end,total_pitches,starter_share,primary_pitch_type,primary_pitch_usage,secondary_pitch_type,fastball_velocity,overall_whiff_rate,overall_csw_rate,overall_xwoba_allowed,primary_archetype_id,archetype_probability,outlier_score,map_x,map_y,feature_version,model_version,refreshed_at").order("season", { ascending: false }).order("period_end", { ascending: false }).order("total_pitches", { ascending: false }).limit(1000);
+  const { data, error } = await supabase
+    .from("pitcher_profiles")
+    .select(PROFILE_COLUMNS)
+    .order("season", { ascending: false })
+    .order("period_end", { ascending: false })
+    .order("total_pitches", { ascending: false })
+    .limit(1000);
   if (error) return { data: [], error: error.message };
   return { data: await hydrateProfiles((data ?? []) as ProfileRow[]), error: null };
 }
 
+/** Latest profile window for one pitcher. */
 export async function getPitcherProfile(playerId: number): Promise<DataResult<PitcherProfile | null>> {
-  const result = await listPitchers();
-  return { data: result.data.find((row) => row.mlbPlayerId === playerId) ?? null, error: result.error };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("pitcher_profiles")
+    .select(PROFILE_COLUMNS)
+    .eq("mlb_player_id", playerId)
+    .order("season", { ascending: false })
+    .order("period_end", { ascending: false })
+    .order("total_pitches", { ascending: false })
+    .limit(1);
+  if (error) return { data: null, error: error.message };
+  const [profile] = await hydrateProfiles((data ?? []) as ProfileRow[]);
+  return { data: profile ?? null, error: null };
+}
+
+/** Profiles assigned to one archetype, latest windows first. */
+export async function listArchetypePitchers(archetypeId: string): Promise<DataResult<PitcherProfile[]>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("pitcher_profiles")
+    .select(PROFILE_COLUMNS)
+    .eq("primary_archetype_id", archetypeId)
+    .order("season", { ascending: false })
+    .order("period_end", { ascending: false })
+    .order("total_pitches", { ascending: false })
+    .limit(1000);
+  if (error) return { data: [], error: error.message };
+  return { data: await hydrateProfiles((data ?? []) as ProfileRow[]), error: null };
+}
+
+export const PITCHER_PAGE_SIZE = 50;
+
+export type PitcherPage = {
+  rows: PitcherProfile[];
+  /** Profiles matching the filters. */
+  matching: number;
+  /** All profiles, unfiltered. */
+  total: number;
+  page: number;
+  pageCount: number;
+};
+
+/** Profile columns for each sort key; name/team sort on the joined player row. */
+const SORT_COLUMNS: Record<Exclude<PitcherSortKey, "archetype">, string> = {
+  name: "dim_players(full_name)",
+  team: "dim_players(current_team_abbreviation)",
+  velocity: "fastball_velocity",
+  whiff: "overall_whiff_rate",
+  xwoba: "overall_xwoba_allowed",
+  pitches: "total_pitches",
+  confidence: "archetype_probability",
+  outlier: "outlier_score",
+};
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * One page of the pitcher explorer, filtered, sorted and paged by the
+ * database. Name, team and handedness filters go through the dim_players
+ * foreign key. Sorting by archetype name has no join to order on, so that one
+ * sort fetches the filtered rows and orders them here.
+ */
+export async function listPitcherPage(
+  search: PitcherExplorerSearch,
+  hasHandedness: boolean
+): Promise<DataResult<PitcherPage>> {
+  const supabase = await createClient();
+  const sort = parseSort(search);
+  const requestedPage = Math.max(Math.floor(Number(search.page)) || 1, 1);
+  const minimum = Number(search.minPitches ?? DEFAULT_MIN_PITCHES) || 0;
+  const season = Number(search.season);
+  const query = search.q?.trim().replace(/[%_*\\]/g, "");
+  const empty = (total: number): DataResult<PitcherPage> => ({
+    data: { rows: [], matching: 0, total, page: 1, pageCount: 1 },
+    error: null,
+  });
+
+  const totalResult = await supabase.from("pitcher_profiles").select("mlb_player_id", { count: "exact", head: true });
+  if (totalResult.error) return { data: { rows: [], matching: 0, total: 0, page: 1, pageCount: 1 }, error: totalResult.error.message };
+  const total = totalResult.count ?? 0;
+  if (search.archetype && !UUID_PATTERN.test(search.archetype)) return empty(total);
+
+  const filtered = () => {
+    let builder = supabase
+      .from("pitcher_profiles")
+      .select(`${PROFILE_COLUMNS},dim_players!inner(full_name)`, { count: "exact" })
+      .gte("total_pitches", minimum);
+    if (query) builder = builder.ilike("dim_players.full_name", `%${query}%`);
+    if (search.season && Number.isInteger(season)) builder = builder.eq("season", season);
+    if (search.team) builder = builder.eq("dim_players.current_team_abbreviation", search.team);
+    if (hasHandedness && search.throws) builder = builder.eq("dim_players.throws", search.throws);
+    if (search.archetype) builder = builder.eq("primary_archetype_id", search.archetype);
+    return builder;
+  };
+
+  if (sort.key === "archetype") {
+    const { data, error, count } = await filtered().limit(1000);
+    if (error) return { data: { rows: [], matching: 0, total, page: 1, pageCount: 1 }, error: error.message };
+    const sorted = sortPitchers(await hydrateProfiles((data ?? []) as unknown as ProfileRow[]), sort.key, sort.direction);
+    const matching = count ?? sorted.length;
+    const pageCount = Math.max(Math.ceil(sorted.length / PITCHER_PAGE_SIZE), 1);
+    const page = Math.min(requestedPage, pageCount);
+    const start = (page - 1) * PITCHER_PAGE_SIZE;
+    return { data: { rows: sorted.slice(start, start + PITCHER_PAGE_SIZE), matching, total, page, pageCount }, error: null };
+  }
+
+  const ascending = sort.direction === "asc";
+  const sortColumn = SORT_COLUMNS[sort.key];
+  const run = (page: number) => {
+    const from = (page - 1) * PITCHER_PAGE_SIZE;
+    return filtered()
+      .order(sortColumn, { ascending, nullsFirst: false })
+      .order("dim_players(full_name)", { ascending: true })
+      .order("season", { ascending: false })
+      .order("period_end", { ascending: false })
+      .range(from, from + PITCHER_PAGE_SIZE - 1);
+  };
+
+  let page = requestedPage;
+  let result = await run(page);
+  const matching = result.count ?? 0;
+  const pageCount = Math.max(Math.ceil(matching / PITCHER_PAGE_SIZE), 1);
+  if (!result.error && page > pageCount) {
+    // Asked past the end (e.g. a stale link after filtering): show the last page.
+    page = pageCount;
+    result = await run(page);
+  }
+  if (result.error) return { data: { rows: [], matching: 0, total, page: 1, pageCount: 1 }, error: result.error.message };
+
+  return {
+    data: {
+      rows: await hydrateProfiles((result.data ?? []) as unknown as ProfileRow[]),
+      matching,
+      total,
+      page,
+      pageCount,
+    },
+    error: null,
+  };
+}
+
+/** Explorer filter options, without loading every profile. */
+export async function getPitcherExplorerOptions(): Promise<{
+  teams: { abbreviation: string; name: string }[];
+  hasHandedness: boolean;
+}> {
+  const supabase = await createClient();
+  const [{ data: teams }, { data: withThrows }] = await Promise.all([
+    supabase.from("dim_teams").select("abbreviation,name").order("name"),
+    supabase
+      .from("pitcher_profiles")
+      .select("mlb_player_id,dim_players!inner(throws)")
+      .not("dim_players.throws", "is", null)
+      .neq("dim_players.throws", "")
+      .limit(1),
+  ]);
+  return {
+    teams: ((teams ?? []) as TeamRow[]).map((team) => ({ abbreviation: team.abbreviation, name: team.name })),
+    hasHandedness: Boolean(withThrows?.length),
+  };
 }
 
 export async function getPitcherArsenal(playerId: number): Promise<DataResult<PitchArsenalRow[]>> {
@@ -222,7 +396,20 @@ export async function getSimilarPitchers(playerId: number): Promise<DataResult<S
   const allRows = (data ?? []) as Row[];
   const newest = allRows[0];
   const rows = newest ? allRows.filter((row) => row.season === newest.season && row.model_version === newest.model_version).slice(0, 10) : [];
-  const profiles = await listPitchers();
+  const similarIds = rows.map((row) => row.similar_mlb_player_id);
+  const profileRows = similarIds.length
+    ? await supabase
+        .from("pitcher_profiles")
+        .select(PROFILE_COLUMNS)
+        .in("mlb_player_id", similarIds)
+        .order("season", { ascending: false })
+        .order("period_end", { ascending: false })
+        .order("total_pitches", { ascending: false })
+    : { data: [], error: null };
+  const profiles = {
+    data: await hydrateProfiles((profileRows.data ?? []) as ProfileRow[]),
+    error: profileRows.error?.message ?? null,
+  };
   const profileMap = new Map<number, PitcherProfile>();
   for (const profile of profiles.data) {
     if (!profileMap.has(profile.mlbPlayerId)) profileMap.set(profile.mlbPlayerId, profile);

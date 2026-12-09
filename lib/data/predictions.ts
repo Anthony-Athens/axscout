@@ -1,13 +1,13 @@
 import "server-only";
 
 import {
-  asNumber,
   modelEdge,
   winProbabilities,
   type GameContext,
   type PredictionRow,
 } from "@/lib/predictions";
 import { easternDate } from "@/lib/dates";
+import { toNumber } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -108,7 +108,7 @@ export function pickTopLeans(items: PredictionItem[], count = 3) {
   const slate = items.filter((item) => item.prediction.game_date === nextDate && item.prediction.predicted_winner);
   const strength = (item: PredictionItem) => {
     const probabilities = winProbabilities(item.prediction);
-    const favored = Math.max(asNumber(probabilities.home) ?? 0.5, asNumber(probabilities.away) ?? 0.5);
+    const favored = Math.max(toNumber(probabilities.home) ?? 0.5, toNumber(probabilities.away) ?? 0.5);
     return favored - 0.5;
   };
   return [...slate]

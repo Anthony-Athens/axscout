@@ -1,5 +1,5 @@
 import SampleBadge from "@/components/matchups/SampleBadge";
-import { mph, pct, rate } from "@/components/matchups/format";
+import { mph, num, pct, rate } from "@/lib/format";
 import DataTable, { type DataTableColumn } from "@/components/ui/DataTable";
 import type { MatchupBatterPerformance } from "@/lib/data/matchups";
 
@@ -31,7 +31,7 @@ function BatterCard({ batter }: { batter: MatchupBatterPerformance }) {
           ["HR", batter.homeRuns.toString()],
           ["K%", pct(batter.strikeoutRate)],
           ["BB%", pct(batter.walkRate)],
-          ["EV", batter.avgExitVelocity === null ? "—" : batter.avgExitVelocity.toFixed(1)],
+          ["EV", num(batter.avgExitVelocity)],
           ["Hard%", pct(batter.hardHitRate)],
         ].map(([label, value]) => (
           <div key={label} className="min-w-0">

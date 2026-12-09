@@ -1,5 +1,7 @@
 /** Shapes and display helpers shared by the predictions page components. */
 
+import { toNumber as asNumber } from "@/lib/format";
+
 export type NumericValue = number | string | null;
 export type Confidence = "Low" | "Medium" | "High";
 export type SampleQuality = "low" | "medium" | "high";
@@ -51,27 +53,6 @@ export type PredictionResultRow = {
   model_version: string;
   scored_at: string;
 };
-
-export function asNumber(value: NumericValue | undefined) {
-  if (value === null || value === undefined || value === "") return null;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
-export function formatPrice(value: NumericValue) {
-  const price = asNumber(value);
-  if (price === null) return "--";
-  return price > 0 ? `+${Math.round(price)}` : `${Math.round(price)}`;
-}
-
-export function formatPercent(value: number | null) {
-  return value === null ? "--" : `${Math.round(value * 100)}%`;
-}
-
-export function formatDecimal(value: NumericValue, digits = 3) {
-  const number = asNumber(value);
-  return number === null ? "--" : number.toFixed(digits).replace(/^0/, "");
-}
 
 /** American moneyline -> raw implied probability (includes the vig). */
 function impliedFromMoneyline(value: NumericValue) {

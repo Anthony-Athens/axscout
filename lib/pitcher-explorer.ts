@@ -10,6 +10,8 @@ export type PitcherExplorerSearch = {
   minPitches?: string;
   sort?: string;
   dir?: string;
+  /** 1-based page number. */
+  page?: string;
 };
 
 export type PitcherSortKey =
@@ -68,24 +70,15 @@ export function sortPitchers(rows: PitcherProfile[], key: PitcherSortKey, direct
   });
 }
 
-export function filterPitchers(rows: PitcherProfile[], search: PitcherExplorerSearch, hasHandedness: boolean) {
-  const minimum = Number(search.minPitches ?? DEFAULT_MIN_PITCHES) || 0;
-  const query = search.q?.trim().toLowerCase();
-  return rows.filter((row) =>
-    (!query || row.fullName.toLowerCase().includes(query)) &&
-    (!search.season || row.season === Number(search.season)) &&
-    (!search.team || row.teamAbbreviation === search.team) &&
-    (!search.archetype || row.archetypeId === search.archetype) &&
-    (!hasHandedness || !search.throws || row.throws === search.throws) &&
-    row.totalPitches >= minimum
-  );
-}
-
-/** Builds a /pitchers URL that keeps the current filters. */
+/**
+ * Builds a /pitchers URL that keeps the current filters. Any change other than
+ * the page itself (e.g. a new sort) goes back to page 1.
+ */
 export function explorerHref(search: PitcherExplorerSearch, overrides: Partial<PitcherExplorerSearch>) {
   const params = new URLSearchParams();
-  for (const [key, value] of Object.entries({ ...search, ...overrides })) {
-    if (value) params.set(key, value);
+  const next = { ...search, page: undefined, ...overrides };
+  for (const [key, value] of Object.entries(next)) {
+    if (value && !(key === "page" && value === "1")) params.set(key, value);
   }
   const query = params.toString();
   return `/pitchers${query ? `?${query}` : ""}#explore-pitchers`;
@@ -123,7 +116,3 @@ export function archetypePitchMix(rows: PitcherProfile[], archetypeId: string) {
     .map(([code, count]) => ({ code, share: total ? count / total : 0 }))
     .sort((a, b) => b.share - a.share);
 }
-
-export const formatPct =(value: number | null) => value === null ? "—" : `${(value * 100).toFixed(1)}%`;
-export const formatNum = (value: number | null, digits = 1) => value === null ? "—" : value.toFixed(digits);
-export const formatRate = (value: number | null) => value === null ? "—" : value.toFixed(3).replace(/^0/, "");

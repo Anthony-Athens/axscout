@@ -4,7 +4,7 @@ import Badge from "@/components/ui/Badge";
 import PitchTypeChip from "@/components/ui/PitchTypeChip";
 import TeamChip from "@/components/ui/TeamChip";
 import type { PitchArsenalRow, PitcherProfile } from "@/lib/data/pitchers";
-import { formatNum, formatPct, formatRate } from "@/lib/pitcher-explorer";
+import { mph, pct, rate } from "@/lib/format";
 
 const handLabel = (throws: string | null) =>
   throws === "R" ? "Right-handed" : throws === "L" ? "Left-handed" : null;
@@ -20,11 +20,11 @@ export default function PitcherProfileHeader({
   const hand = handLabel(profile.throws);
   const pitches = [...arsenal].sort((a, b) => (b.usageRate ?? 0) - (a.usageRate ?? 0));
   const stats: [string, string][] = [
-    ["FB velo", profile.fastballVelocity === null ? "—" : `${formatNum(profile.fastballVelocity)} mph`],
-    ["Whiff", formatPct(profile.overallWhiffRate)],
-    ["CSW", formatPct(profile.overallCswRate)],
-    ["xwOBA", formatRate(profile.overallXwobaAllowed)],
-    ["Confidence", formatPct(profile.archetypeProbability)],
+    ["FB velo", mph(profile.fastballVelocity)],
+    ["Whiff", pct(profile.overallWhiffRate)],
+    ["CSW", pct(profile.overallCswRate)],
+    ["xwOBA", rate(profile.overallXwobaAllowed)],
+    ["Confidence", pct(profile.archetypeProbability)],
     ["Pitches", profile.totalPitches.toLocaleString()],
   ];
 

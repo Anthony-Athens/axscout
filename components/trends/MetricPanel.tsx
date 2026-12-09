@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import Card from "@/components/ui/Card";
 import Stat, { type StatDelta } from "@/components/ui/Stat";
 import { cn } from "@/lib/cn";
+import { MISSING } from "@/lib/format";
 
 export type PanelMetric = {
   label: string;
@@ -21,7 +22,7 @@ const stripes = {
 };
 
 function withUnit(value: ReactNode, unit?: string) {
-  if (!unit || value === "--") return value;
+  if (!unit || value === MISSING) return value;
   return (
     <>
       {value}

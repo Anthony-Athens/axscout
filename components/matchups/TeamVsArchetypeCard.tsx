@@ -1,5 +1,5 @@
 import SampleBadge from "@/components/matchups/SampleBadge";
-import { pct, rate } from "@/components/matchups/format";
+import { pct, rate } from "@/lib/format";
 import EmptyState from "@/components/ui/EmptyState";
 import SectionCard from "@/components/ui/SectionCard";
 import TeamChip from "@/components/ui/TeamChip";

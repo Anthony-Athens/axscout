@@ -16,10 +16,7 @@ import {
   type NavGroup,
   type NavLinkItem,
 } from "./navItems";
-
-type NavMenuProps = {
-  user: { initial: string; label: string } | null;
-};
+import { useNavUser, type NavUser, type NavUserState } from "./useNavUser";
 
 /**
  * Menus close on route change by remembering which pathname they were
@@ -147,7 +144,7 @@ function DesktopGroup({ group, pathname }: { group: NavGroup; pathname: string }
   );
 }
 
-function AccountMenu({ user, pathname }: { user: NonNullable<NavMenuProps["user"]>; pathname: string }) {
+function AccountMenu({ user, pathname }: { user: NavUser; pathname: string }) {
   const [open, setOpen] = usePathScopedState(pathname, false);
   const ref = useDismiss(open, () => setOpen(false));
   const menuId = useId();
@@ -196,7 +193,7 @@ function AccountMenu({ user, pathname }: { user: NonNullable<NavMenuProps["user"
   );
 }
 
-function MobileMenu({ user, pathname }: NavMenuProps & { pathname: string }) {
+function MobileMenu({ user, pathname }: { user: NavUserState; pathname: string }) {
   const [open, setOpen] = usePathScopedState(pathname, false);
   const ref = useDismiss(open, () => setOpen(false));
   const menuId = useId();
@@ -263,7 +260,7 @@ function MobileMenu({ user, pathname }: NavMenuProps & { pathname: string }) {
                   </button>
                 </form>
               </div>
-            ) : (
+            ) : user === undefined ? null : (
               <div className="grid grid-cols-2 gap-3">
                 <Link href="/login" className={buttonClasses({ variant: "secondary" })}>
                   Log in
@@ -296,8 +293,9 @@ function MobileLink({ item, pathname }: { item: NavLinkItem; pathname: string })
   );
 }
 
-export default function NavMenu({ user }: NavMenuProps) {
+export default function NavMenu() {
   const pathname = usePathname();
+  const user = useNavUser(pathname);
 
   return (
     <>
@@ -316,6 +314,9 @@ export default function NavMenu({ user }: NavMenuProps) {
       <div className="flex items-center gap-2">
         {user ? (
           <AccountMenu user={user} pathname={pathname} />
+        ) : user === undefined ? (
+          // Reserve the avatar's space while the session is read, so nothing jumps.
+          <span aria-hidden="true" className="hidden h-9 w-9 sm:block" />
         ) : (
           <div className="hidden items-center gap-2 sm:flex">
             <Link href="/login" className={buttonClasses({ variant: "ghost", size: "sm" })}>

@@ -2,19 +2,12 @@ import Link from "next/link";
 
 import AxMark from "@/components/brand/AxMark";
 import NavMenu from "@/components/nav/NavMenu";
-import { createClient } from "@/lib/supabase/server";
 
-export default async function Navbar() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  const fullName =
-    typeof user?.user_metadata?.full_name === "string" ? user.user_metadata.full_name.trim() : "";
-  const label = fullName || user?.email || "Your account";
-  const navUser = user ? { initial: label.charAt(0).toUpperCase() || "A", label } : null;
-
+/**
+ * Static shell. The signed-in state is read in the browser (see NavMenu), so
+ * the root layout doesn't touch cookies and public pages can be prerendered.
+ */
+export default function Navbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-bg/85 backdrop-blur supports-[backdrop-filter]:bg-bg/70">
       <nav
@@ -31,7 +24,7 @@ export default async function Navbar() {
           </span>
         </Link>
 
-        <NavMenu user={navUser} />
+        <NavMenu />
       </nav>
     </header>
   );

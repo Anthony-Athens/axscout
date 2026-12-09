@@ -3,12 +3,10 @@ import Card from "@/components/ui/Card";
 import TeamChip from "@/components/ui/TeamChip";
 import WinProbabilityBar from "@/components/predictions/WinProbabilityBar";
 import { cn } from "@/lib/cn";
+import { MISSING, moneyline, pct, rate } from "@/lib/format";
 import {
   confidenceTone,
-  formatDecimal,
   formatFirstPitch,
-  formatPercent,
-  formatPrice,
   marketImplied,
   modelEdge,
   winProbabilities,
@@ -48,7 +46,7 @@ function MatchupContext({ prediction }: { prediction: PredictionRow }) {
               {matchup.team} vs {matchup.archetype ?? "unclassified starter"}
             </span>
             <span className="block text-xs tabular-nums text-fg-subtle">
-              OPS {formatDecimal(matchup.ops)} · xwOBA {formatDecimal(matchup.xwoba)} ·{" "}
+              OPS {rate(matchup.ops)} · xwOBA {rate(matchup.xwoba)} ·{" "}
               {matchup.quality ?? "no"} sample
             </span>
           </li>
@@ -62,10 +60,10 @@ function MatchupContext({ prediction }: { prediction: PredictionRow }) {
 function MarketRow({ prediction }: { prediction: PredictionRow }) {
   const market = marketImplied(prediction);
   const edge = modelEdge(prediction);
-  const awayPrice = formatPrice(prediction.market_away_moneyline);
-  const homePrice = formatPrice(prediction.market_home_moneyline);
+  const awayPrice = moneyline(prediction.market_away_moneyline);
+  const homePrice = moneyline(prediction.market_home_moneyline);
 
-  if (awayPrice === "--" && homePrice === "--") {
+  if (awayPrice === MISSING && homePrice === MISSING) {
     return <p className="text-xs text-fg-subtle">No market line yet</p>;
   }
 
@@ -74,9 +72,9 @@ function MarketRow({ prediction }: { prediction: PredictionRow }) {
       <span className="text-fg-muted">
         <span className="font-semibold text-fg-subtle">Market</span>{" "}
         {prediction.away_team} {awayPrice}
-        {market && <span className="text-fg-subtle"> ({formatPercent(market.away)})</span>} ·{" "}
+        {market && <span className="text-fg-subtle"> ({pct(market.away, 0)})</span>} ·{" "}
         {prediction.home_team} {homePrice}
-        {market && <span className="text-fg-subtle"> ({formatPercent(market.home)})</span>}
+        {market && <span className="text-fg-subtle"> ({pct(market.home, 0)})</span>}
       </span>
       {edge !== null && (
         <span
