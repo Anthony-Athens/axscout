@@ -6,12 +6,9 @@ import Badge from "@/components/ui/Badge";
 import EmptyState from "@/components/ui/EmptyState";
 import SectionCard from "@/components/ui/SectionCard";
 import SegmentedLinks from "@/components/ui/SegmentedLinks";
+import { getUpcomingPredictionItems } from "@/lib/data/predictions";
 import { createPageMetadata } from "@/lib/metadata";
-import type {
-  GameContext,
-  PredictionResultRow,
-  PredictionRow,
-} from "@/lib/predictions";
+import type { PredictionResultRow } from "@/lib/predictions";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = createPageMetadata({
@@ -20,18 +17,6 @@ export const metadata = createPageMetadata({
     "View experimental MLB game predictions, market lines, expected starters, injury context, confidence levels, and model performance tracking.",
   path: "/predictions",
 });
-
-type FactGameRow = {
-  mlb_game_pk: number;
-  home_probable_pitcher_name: string | null;
-  away_probable_pitcher_name: string | null;
-};
-
-type OddsTimeRow = {
-  mlb_game_pk: number | null;
-  commence_time: string;
-  snapshot_at: string;
-};
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -126,67 +111,11 @@ export default async function PredictionsPage({
   const view = (Array.isArray(query.view) ? query.view[0] : query.view) === "table" ? "table" : "cards";
 
   const supabase = await createClient();
-  const today = new Date().toISOString().slice(0, 10);
-  const [{ data: predictionData }, predictionResults] = await Promise.all([
-    supabase
-      .from("game_predictions")
-      .select(
-        "mlb_game_pk, game_date, home_team, away_team, predicted_winner, home_win_probability, away_win_probability, confidence, axscout_lean, market_sportsbook, market_home_moneyline, market_away_moneyline, edge_summary, explanation, home_starter_archetype_name, away_starter_archetype_name, home_offense_matchup_ops, home_offense_matchup_xwoba, home_offense_matchup_sample_quality, away_offense_matchup_ops, away_offense_matchup_xwoba, away_offense_matchup_sample_quality, model_version, prediction_status"
-      )
-      .gte("game_date", today)
-      .eq("model_name", "rules_based_v1")
-      .eq("model_version", "0.2.0")
-      .order("game_date")
-      .order("mlb_game_pk")
-      .limit(100),
+  const [items, predictionResults] = await Promise.all([
+    getUpcomingPredictionItems(supabase),
     getPredictionResults(supabase),
   ]);
-
-  const predictions = (predictionData ?? []) as PredictionRow[];
-  const gameIds = predictions.map((prediction) => prediction.mlb_game_pk);
-  const [{ data: factGameData }, { data: oddsTimeData }] = gameIds.length
-    ? await Promise.all([
-        supabase
-          .from("fact_games")
-          .select(
-            "mlb_game_pk, home_probable_pitcher_name, away_probable_pitcher_name"
-          )
-          .in("mlb_game_pk", gameIds),
-        supabase
-          .from("odds_snapshots")
-          .select("mlb_game_pk, commence_time, snapshot_at")
-          .in("mlb_game_pk", gameIds)
-          .eq("market_key", "h2h")
-          .order("snapshot_at", { ascending: false })
-          .limit(1000),
-      ])
-    : [
-        { data: [] as FactGameRow[] },
-        { data: [] as OddsTimeRow[] },
-      ];
-
-  const gamesByPk = new Map(
-    ((factGameData ?? []) as FactGameRow[]).map((game) => [
-      game.mlb_game_pk,
-      game,
-    ])
-  );
-  const timesByPk = new Map<number, string>();
-  for (const row of (oddsTimeData ?? []) as OddsTimeRow[]) {
-    if (row.mlb_game_pk !== null && !timesByPk.has(row.mlb_game_pk)) {
-      timesByPk.set(row.mlb_game_pk, row.commence_time);
-    }
-  }
-
-  const items = predictions.map((prediction) => {
-    const game = gamesByPk.get(prediction.mlb_game_pk);
-    const context: GameContext = {
-      firstPitch: timesByPk.get(prediction.mlb_game_pk),
-      awayStarter: game?.away_probable_pitcher_name ?? null,
-      homeStarter: game?.home_probable_pitcher_name ?? null,
-    };
-    return { prediction, context };
-  });
+  const predictions = items.map((item) => item.prediction);
 
   return (
     <div className="space-y-8">

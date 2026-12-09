@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 
 import MarkdownArticle from "@/components/blog/MarkdownArticle";
 import JsonLd from "@/components/seo/JsonLd";
+import Badge from "@/components/ui/Badge";
 import { getPublishedPostBySlug } from "@/lib/blog";
 import { blogPostDescription } from "@/lib/blog-seo";
 import { absoluteUrl } from "@/lib/metadata";
@@ -97,55 +98,49 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
       <JsonLd data={structuredData} />
       <Link
         href="/blog"
-        className="text-sm font-semibold text-accent hover:text-fg"
+        className="inline-flex items-center gap-1 rounded-sm text-sm font-semibold text-accent transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
-        Back to Blog
+        <span aria-hidden="true">←</span> All articles
       </Link>
 
-      <header className="mt-8 border-b border-border pb-8">
-        <p className="text-sm font-semibold uppercase tracking-wide text-accent">
-          AXScout Analysis
-        </p>
-        <h1 className="mt-3 text-4xl font-extrabold tracking-tight text-fg md:text-5xl">
+      {post.cover_image_url ? (
+        <div className="relative mt-6 overflow-hidden rounded-card border border-border">
+          {/* Blog images are author-provided remote URLs from arbitrary hosts. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={post.cover_image_url}
+            alt={`${post.title} cover`}
+            className="aspect-[16/9] w-full object-cover sm:aspect-[21/9]"
+          />
+          <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-2/3 bg-linear-to-t from-bg via-bg/50 to-transparent" />
+        </div>
+      ) : null}
+
+      <header className={`relative mx-auto max-w-[70ch] border-b border-border pb-8 ${post.cover_image_url ? "-mt-16 sm:-mt-24" : "mt-8"}`}>
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-accent">AXScout Analysis</p>
+        <h1 className="mt-3 text-3xl font-extrabold leading-tight tracking-tight text-fg sm:text-4xl md:text-5xl">
           {post.title}
         </h1>
         {post.subtitle ? (
-          <p className="mt-5 text-xl leading-8 text-fg-muted">
-            {post.subtitle}
-          </p>
+          <p className="mt-4 text-lg leading-8 text-fg-muted sm:text-xl">{post.subtitle}</p>
         ) : null}
-        <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-fg-subtle">
+        <div className="mt-5 flex flex-wrap items-center gap-x-2 gap-y-2 text-sm text-fg-subtle">
           <span>By {post.author_name ?? "AXScout"}</span>
-          <span aria-hidden="true">|</span>
-          <time dateTime={post.published_at ?? undefined}>
-            {formatDate(post.published_at)}
-          </time>
+          <span aria-hidden="true">·</span>
+          <time dateTime={post.published_at ?? undefined}>{formatDate(post.published_at)}</time>
         </div>
         {post.tags?.length ? (
-          <ul className="mt-5 flex flex-wrap gap-2" aria-label="Tags">
+          <ul className="mt-4 flex flex-wrap gap-1.5" aria-label="Tags">
             {post.tags.map((tag) => (
-              <li
-                key={tag}
-                className="rounded-full bg-accent/10 px-3 py-1 text-xs font-semibold text-accent ring-1 ring-inset ring-accent/30"
-              >
-                {tag}
+              <li key={tag}>
+                <Badge tone="accent">{tag}</Badge>
               </li>
             ))}
           </ul>
         ) : null}
       </header>
 
-      {post.cover_image_url ? (
-        // Blog images are author-provided remote URLs from arbitrary hosts.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={post.cover_image_url}
-          alt={`${post.title} cover`}
-          className="mt-8 aspect-[16/9] w-full rounded-lg border border-border object-cover"
-        />
-      ) : null}
-
-      <div className="pb-12 pt-4">
+      <div className="mx-auto max-w-[70ch] pb-12 pt-4">
         <MarkdownArticle content={post.content} />
       </div>
     </article>

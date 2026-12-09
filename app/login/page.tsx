@@ -1,5 +1,6 @@
-import PageHeader from "@/components/layout/PageHeader";
-import SectionCard from "@/components/ui/SectionCard";
+import Link from "next/link";
+
+import CenteredPage from "@/components/layout/CenteredPage";
 import LoginForm from "./LoginForm";
 
 export default async function LoginPage({
@@ -18,14 +19,19 @@ export default async function LoginPage({
     : params.error;
 
   return (
-    <div className="max-w-2xl">
-      <PageHeader
-        label="Login"
-        title="Welcome back"
-        description="Log in to manage your teams and account."
-      />
-
-      <SectionCard>
+    <CenteredPage
+      label="Log in"
+      title="Welcome back"
+      description="Log in to manage your teams and account."
+      footer={
+        <>
+          New to AXScout?{" "}
+          <Link href="/signup" className="font-semibold text-accent transition-colors hover:text-fg">
+            Create an account
+          </Link>
+        </>
+      }
+    >
         {params.confirmed === "true" && (
           <p
             role="status"
@@ -48,7 +54,6 @@ export default async function LoginPage({
           </p>
         )}
         <LoginForm />
-      </SectionCard>
-    </div>
+    </CenteredPage>
   );
 }

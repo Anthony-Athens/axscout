@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 
-import PageHeader from "@/components/layout/PageHeader";
-import SectionCard from "@/components/ui/SectionCard";
+import CenteredPage from "@/components/layout/CenteredPage";
 import { createClient } from "@/lib/supabase/server";
 import ProfileForm from "./ProfileForm";
 
@@ -31,14 +30,12 @@ export default async function ProfilePage() {
     .join("") || "AX";
 
   return (
-    <div className="max-w-3xl">
-      <PageHeader
-        label="Profile"
-        title="Account profile"
-        description="Manage the identity shown across your AXScout account."
-      />
-
-      <SectionCard>
+    <CenteredPage
+      size="md"
+      label="Profile"
+      title="Account profile"
+      description="Manage the identity shown across your AXScout account."
+    >
         <div className="mb-8 flex items-center gap-4 border-b border-border pb-6">
           <div
             aria-label="Avatar placeholder"
@@ -55,7 +52,6 @@ export default async function ProfilePage() {
         </div>
 
         <ProfileForm fullName={fullName} username={username} />
-      </SectionCard>
-    </div>
+    </CenteredPage>
   );
 }

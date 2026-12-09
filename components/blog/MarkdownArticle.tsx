@@ -26,6 +26,9 @@ export default function MarkdownArticle({ content }: { content: string }) {
         p: ({ children }) => (
           <p className="mt-5 text-base leading-8 text-fg-muted sm:text-[1.0625rem]">{children}</p>
         ),
+        h4: ({ children }) => (
+          <h4 className="mt-6 text-base font-semibold text-fg">{children}</h4>
+        ),
         a: ({ href, children }) => {
           const external = href?.startsWith("http");
           return (
@@ -60,21 +63,26 @@ export default function MarkdownArticle({ content }: { content: string }) {
           </blockquote>
         ),
         pre: ({ children }) => (
-          <pre className="mt-6 overflow-x-auto rounded-lg border border-border bg-bg p-5 text-sm leading-6 text-fg">
+          <pre className="code-block mt-6 overflow-x-auto rounded-lg border border-border bg-bg font-mono text-[13px] leading-6 text-fg shadow-card">
             {children}
           </pre>
         ),
-        code: ({ children, className }) => (
-          <code
-            className={
-              className
-                ? className
-                : "rounded bg-surface-raised px-1.5 py-0.5 font-mono text-sm text-highlight"
-            }
-          >
-            {children}
-          </code>
-        ),
+        code: ({ children, className }) => {
+          const language = /language-([\w-]+)/.exec(className ?? "")?.[1];
+          if (className) {
+            // Fenced block: a header strip with the language, then the code.
+            return (
+              <code className={`${className} block`} data-language={language}>
+                {children}
+              </code>
+            );
+          }
+          return (
+            <code className="rounded bg-surface-raised px-1.5 py-0.5 font-mono text-[0.875em] text-highlight ring-1 ring-inset ring-border">
+              {children}
+            </code>
+          );
+        },
         img: ({ src, alt }) => (
           <img
             src={src}

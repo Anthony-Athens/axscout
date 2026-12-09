@@ -1,6 +1,9 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
+
+export type SortDirection = "asc" | "desc";
 
 export type DataTableColumn<Row> = {
   key: string;
@@ -8,6 +11,10 @@ export type DataTableColumn<Row> = {
   cell: (row: Row) => ReactNode;
   /** Right-align numeric columns so digits line up. */
   numeric?: boolean;
+  /** Makes the header a sort link (requires `sortHref` on the table). */
+  sortKey?: string;
+  /** Direction used the first time this column is sorted. Defaults to desc for numeric columns. */
+  defaultSortDirection?: SortDirection;
   className?: string;
   headerClassName?: string;
 };
@@ -24,16 +31,58 @@ type DataTableProps<Row> = {
   caption?: string;
   /** Render without its own border/background (when already inside a Card). */
   bare?: boolean;
+  /** Current sort, for `aria-sort` and the header arrow. */
+  sort?: { key: string; direction: SortDirection };
+  /** Builds the URL for sorting by a column. Sorting stays server-side and linkable. */
+  sortHref?: (key: string, direction: SortDirection) => string;
   className?: string;
 };
 
 const hiddenBelow = { sm: "hidden sm:block", md: "hidden md:block", lg: "hidden lg:block" };
 const shownBelow = { sm: "sm:hidden", md: "md:hidden", lg: "lg:hidden" };
 
+function SortHeader<Row>({
+  column,
+  sort,
+  sortHref,
+}: {
+  column: DataTableColumn<Row> & { sortKey: string };
+  sort?: { key: string; direction: SortDirection };
+  sortHref: (key: string, direction: SortDirection) => string;
+}) {
+  const active = sort?.key === column.sortKey;
+  const initial = column.defaultSortDirection ?? (column.numeric ? "desc" : "asc");
+  const next: SortDirection = active ? (sort.direction === "asc" ? "desc" : "asc") : initial;
+  return (
+    <Link
+      href={sortHref(column.sortKey, next)}
+      scroll={false}
+      className={cn(
+        "group inline-flex items-center gap-1 rounded-sm uppercase transition-colors duration-150 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+        active ? "text-fg" : "text-fg-subtle",
+        column.numeric && "flex-row-reverse"
+      )}
+    >
+      {column.header}
+      <span
+        aria-hidden="true"
+        className={cn("text-[10px]", active ? "text-accent" : "text-fg-subtle/0 group-hover:text-fg-subtle")}
+      >
+        {active ? (sort.direction === "asc" ? "▲" : "▼") : "▼"}
+      </span>
+      <span className="sr-only">
+        {active ? `, sorted ${sort.direction === "asc" ? "ascending" : "descending"}. ` : ". "}
+        Sort {next === "asc" ? "ascending" : "descending"}
+      </span>
+    </Link>
+  );
+}
+
 /**
  * Server-renderable table shell: header row (sticky when the table sits in a
- * height-limited scroll container), row hover, numeric alignment, and an
- * optional stacked-card layout for small screens.
+ * height-limited scroll container), optional link-based sortable headers with
+ * `aria-sort`, row hover, numeric alignment, and an optional stacked-card
+ * layout for small screens.
  */
 export default function DataTable<Row>({
   columns,
@@ -44,6 +93,8 @@ export default function DataTable<Row>({
   minWidth,
   caption,
   bare = false,
+  sort,
+  sortHref,
   className,
 }: DataTableProps<Row>) {
   const table = (
@@ -58,19 +109,40 @@ export default function DataTable<Row>({
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead className="sticky top-0 z-10 bg-surface-raised text-xs uppercase tracking-wide text-fg-subtle">
           <tr>
-            {columns.map((column) => (
-              <th
-                key={column.key}
-                scope="col"
-                className={cn(
-                  "whitespace-nowrap border-b border-border px-4 py-3 font-semibold",
-                  column.numeric && "text-right",
-                  column.headerClassName
-                )}
-              >
-                {column.header}
-              </th>
-            ))}
+            {columns.map((column) => {
+              const sortable = Boolean(column.sortKey && sortHref);
+              const active = sortable && sort?.key === column.sortKey;
+              return (
+                <th
+                  key={column.key}
+                  scope="col"
+                  aria-sort={
+                    sortable
+                      ? active
+                        ? sort!.direction === "asc"
+                          ? "ascending"
+                          : "descending"
+                        : "none"
+                      : undefined
+                  }
+                  className={cn(
+                    "whitespace-nowrap border-b border-border px-4 py-3 font-semibold",
+                    column.numeric && "text-right",
+                    column.headerClassName
+                  )}
+                >
+                  {sortable ? (
+                    <SortHeader
+                      column={column as DataTableColumn<Row> & { sortKey: string }}
+                      sort={sort}
+                      sortHref={sortHref!}
+                    />
+                  ) : (
+                    column.header
+                  )}
+                </th>
+              );
+            })}
           </tr>
         </thead>
         <tbody className="divide-y divide-border">

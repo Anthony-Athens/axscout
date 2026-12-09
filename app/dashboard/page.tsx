@@ -9,6 +9,7 @@ import { ButtonLink } from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import SectionCard from "@/components/ui/SectionCard";
 import Stat from "@/components/ui/Stat";
+import { getModelAccuracy } from "@/lib/data/predictions";
 import { createPageMetadata } from "@/lib/metadata";
 import { createClient } from "@/lib/supabase/server";
 
@@ -71,24 +72,6 @@ async function getTrackedGamesCount(supabase: Supabase) {
     .select("*", { count: "exact", head: true });
 
   return error || count === null ? 0 : count;
-}
-
-async function getModelAccuracy(supabase: Supabase) {
-  const [total, correct] = await Promise.all([
-    supabase
-      .from("prediction_results")
-      .select("*", { count: "exact", head: true }),
-    supabase
-      .from("prediction_results")
-      .select("*", { count: "exact", head: true })
-      .eq("prediction_correct", true),
-  ]);
-
-  if (total.error || correct.error || !total.count) {
-    return null;
-  }
-
-  return { scored: total.count, accuracy: (correct.count ?? 0) / total.count };
 }
 
 async function getTeamSeasonRows(supabase: Supabase) {

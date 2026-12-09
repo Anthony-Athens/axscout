@@ -1,11 +1,18 @@
 import Link from "next/link";
 
 import InjuredBadge from "@/components/InjuredBadge";
+import TeamChip from "@/components/ui/TeamChip";
+import { cn } from "@/lib/cn";
 
 export type ComparisonRow = {
   label: string;
   teamAValue: string | number;
   teamBValue: string | number;
+  /** Raw numbers used to decide the advantage (optional). */
+  teamANumber?: number | null;
+  teamBNumber?: number | null;
+  /** Which direction is better. Omit for neutral rows (e.g. velocity). */
+  better?: "higher" | "lower";
 };
 
 export type LeaderboardPlayer = {
@@ -38,9 +45,7 @@ export function TeamSnapshotCard({
       </p>
       <div className="mt-2 flex items-baseline justify-between gap-4">
         <h3 className="min-w-0 text-lg font-semibold text-fg">{teamName}</h3>
-        <span className="shrink-0 text-sm font-semibold text-fg-subtle">
-          {abbreviation}
-        </span>
+        <TeamChip abbreviation={abbreviation} size="sm" className="shrink-0" />
       </div>
       <div className="mt-5 space-y-5">
         {sections.map((section) => (
@@ -68,39 +73,110 @@ export function TeamSnapshotCard({
   );
 }
 
+type Advantage = "A" | "B" | "even" | null;
+
+/** Which side is better for a row, or null when it can't be compared. */
+export function rowAdvantage(row: ComparisonRow): Advantage {
+  if (!row.better || row.teamANumber == null || row.teamBNumber == null) return null;
+  const difference = row.teamANumber - row.teamBNumber;
+  if (Math.abs(difference) < 1e-9) return "even";
+  const aBetter = row.better === "higher" ? difference > 0 : difference < 0;
+  return aBetter ? "A" : "B";
+}
+
+function AdvantageMark({ advantage, teamA, teamB }: { advantage: Advantage; teamA: string; teamB: string }) {
+  if (advantage === null) {
+    return <span aria-hidden="true" className="text-fg-subtle">·</span>;
+  }
+  if (advantage === "even") {
+    return (
+      <span className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+        Even<span className="sr-only">: no advantage</span>
+      </span>
+    );
+  }
+  const team = advantage === "A" ? teamA : teamB;
+  return (
+    <span className="inline-flex items-center text-sm font-bold text-accent">
+      <span aria-hidden="true">{advantage === "A" ? "◀" : "▶"}</span>
+      <span className="sr-only">Advantage {team}</span>
+    </span>
+  );
+}
+
+const comparisonGrid =
+  "grid grid-cols-[minmax(0,1fr)_minmax(6.5rem,1fr)_minmax(0,1fr)] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(9rem,1fr)_minmax(0,1fr)]";
+
+/**
+ * Side-by-side comparison with a center "advantage" column. Arrows (in
+ * accent) point to the better team when a row has numbers and a direction;
+ * the leading value is emphasized and the trailing one muted. The team header
+ * sticks under the navbar while the table scrolls past.
+ */
 export function MetricComparison({
   teamA,
   teamB,
   rows,
+  title,
 }: {
   teamA: string;
   teamB: string;
   rows: ComparisonRow[];
+  /** Optional group label shown in the header center. */
+  title?: string;
 }) {
+  const advantages = rows.map(rowAdvantage);
+  const aWins = advantages.filter((value) => value === "A").length;
+  const bWins = advantages.filter((value) => value === "B").length;
+  const compared = advantages.some((value) => value !== null);
+
   return (
-    <div className="overflow-hidden rounded-card border border-border bg-surface shadow-card">
-      <div className="grid grid-cols-[minmax(0,1fr)_minmax(7rem,0.8fr)_minmax(0,1fr)] border-b border-border bg-surface-raised px-4 py-3 text-sm font-semibold">
-        <span className="text-accent">{teamA}</span>
-        <span className="text-center text-fg-muted">Metric</span>
-        <span className="text-right text-highlight">{teamB}</span>
+    <div className="rounded-card border border-border bg-surface shadow-card">
+      <div
+        className={`${comparisonGrid} sticky top-16 z-10 rounded-t-card border-b border-border bg-surface-raised/95 px-3 py-2.5 backdrop-blur sm:px-4`}
+      >
+        <span className="flex min-w-0 items-center gap-2">
+          <TeamChip abbreviation={teamA} size="sm" />
+          {compared && <span className="text-xs tabular-nums text-fg-subtle" title={`${teamA} leads ${aWins} of ${rows.length}`}>{aWins}</span>}
+        </span>
+        <span className="text-center text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">
+          {title ?? "Metric"}
+        </span>
+        <span className="flex min-w-0 items-center justify-end gap-2">
+          {compared && <span className="text-xs tabular-nums text-fg-subtle" title={`${teamB} leads ${bWins} of ${rows.length}`}>{bWins}</span>}
+          <TeamChip abbreviation={teamB} size="sm" />
+        </span>
       </div>
       <dl className="divide-y divide-border">
-        {rows.map((row) => (
-          <div
-            key={row.label}
-            className="grid grid-cols-[minmax(0,1fr)_minmax(7rem,0.8fr)_minmax(0,1fr)] items-center gap-2 px-4 py-3"
-          >
-            <dd className="text-sm font-semibold tabular-nums text-fg">
-              {row.teamAValue}
-            </dd>
-            <dt className="text-center text-xs text-fg-muted sm:text-sm">
-              {row.label}
-            </dt>
-            <dd className="text-right text-sm font-semibold tabular-nums text-fg">
-              {row.teamBValue}
-            </dd>
-          </div>
-        ))}
+        {rows.map((row, index) => {
+          const advantage = advantages[index];
+          return (
+            <div key={row.label} className={`${comparisonGrid} px-3 py-2.5 sm:px-4`}>
+              <dd
+                className={cn(
+                  "min-w-0 truncate text-sm font-semibold tabular-nums",
+                  advantage === "B" ? "text-fg-subtle" : "text-fg"
+                )}
+              >
+                {row.teamAValue}
+              </dd>
+              <dt className="flex items-center justify-center gap-2 text-center text-xs text-fg-muted sm:text-sm">
+                {advantage === "A" && <AdvantageMark advantage={advantage} teamA={teamA} teamB={teamB} />}
+                <span className="min-w-0">{row.label}</span>
+                {advantage === "B" && <AdvantageMark advantage={advantage} teamA={teamA} teamB={teamB} />}
+                {(advantage === "even") && <AdvantageMark advantage={advantage} teamA={teamA} teamB={teamB} />}
+              </dt>
+              <dd
+                className={cn(
+                  "min-w-0 truncate text-right text-sm font-semibold tabular-nums",
+                  advantage === "A" ? "text-fg-subtle" : "text-fg"
+                )}
+              >
+                {row.teamBValue}
+              </dd>
+            </div>
+          );
+        })}
       </dl>
     </div>
   );
@@ -123,7 +199,7 @@ export function PlayerLeaderboard({
     <article className="rounded-card border border-border bg-surface p-5 shadow-card">
       <div className="flex items-baseline justify-between gap-4">
         <h3 className="text-base font-semibold text-fg">{title}</h3>
-        <span className="text-sm font-semibold text-accent">{team}</span>
+        <TeamChip abbreviation={team} size="sm" className="shrink-0" />
       </div>
       {detail && <p className="mt-1 text-xs text-fg-subtle">{detail}</p>}
 

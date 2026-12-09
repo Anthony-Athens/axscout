@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import Badge from "@/components/ui/Badge";
+import Button from "@/components/ui/Button";
 import {
   buildScoutingReport,
   type GeneratedScoutingReport,
@@ -115,49 +117,29 @@ export default function ExportableScoutingReport({
             >
               Exportable Scouting Report
             </h2>
-            <span className="rounded-full bg-accent/10 px-2 py-1 text-xs font-semibold text-accent ring-1 ring-inset ring-accent/30">
-              Beta
-            </span>
+            <Badge tone="accent">Beta</Badge>
           </div>
           <p className="mt-1 text-sm text-fg-muted">
             Deterministic matchup analysis generated from the data above.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={generateReport}
-          className="rounded-lg bg-accent-strong px-5 py-3 font-semibold text-white transition-colors hover:bg-accent-strong-hover"
-        >
-          Generate Report
-        </button>
+        <Button onClick={generateReport}>{report ? "Regenerate Report" : "Generate Report"}</Button>
       </div>
 
       {report && (
         <div className="mt-6 overflow-hidden rounded-card border border-border bg-surface shadow-card">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface-raised px-5 py-4">
             <p className="font-semibold text-fg">Report Preview</p>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => copyReport("Markdown", report.markdown)}
-                className="rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm font-medium text-fg-muted transition-colors hover:border-accent/60 hover:text-fg"
-              >
+            <div role="group" aria-label="Copy report" className="flex flex-wrap gap-2">
+              <Button variant="secondary" size="sm" onClick={() => copyReport("Markdown", report.markdown)}>
                 Copy Markdown
-              </button>
-              <button
-                type="button"
-                onClick={() => copyReport("HTML", report.html)}
-                className="rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm font-medium text-fg-muted transition-colors hover:border-accent/60 hover:text-fg"
-              >
+              </Button>
+              <Button variant="secondary" size="sm" onClick={() => copyReport("HTML", report.html)}>
                 Copy HTML
-              </button>
-              <button
-                type="button"
-                onClick={() => copyReport("Plain text", report.plainText)}
-                className="rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm font-medium text-fg-muted transition-colors hover:border-accent/60 hover:text-fg"
-              >
+              </Button>
+              <Button variant="secondary" size="sm" onClick={() => copyReport("Plain text", report.plainText)}>
                 Copy Plain Text
-              </button>
+              </Button>
             </div>
           </div>
 

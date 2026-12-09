@@ -1,4 +1,4 @@
-import PageHeader from "@/components/layout/PageHeader";
+import CenteredPage from "@/components/layout/CenteredPage";
 import SectionCard from "@/components/ui/SectionCard";
 import { createPageMetadata } from "@/lib/metadata";
 
@@ -11,12 +11,13 @@ export const metadata = createPageMetadata({
 
 export default function TermsPage() {
   return (
-    <div className="space-y-6">
-      <PageHeader
-        label="Legal"
-        title="Terms of use"
-        description="The basic rules for using AXScout responsibly during public beta."
-      />
+    <CenteredPage
+      size="prose"
+      bare
+      label="Legal"
+      title="Terms of use"
+      description="The basic rules for using AXScout responsibly during public beta."
+    >
       <SectionCard title="Acceptable use">
         <p className="text-sm leading-7 text-fg-muted">
           You may use AXScout for lawful personal, research, and business evaluation purposes. Do not interfere with the service, attempt unauthorized access, misuse accounts, upload harmful content, or use AXScout in a way that violates the rights of others.
@@ -32,6 +33,6 @@ export default function TermsPage() {
           AXScout is provided on an as-is and as-available basis during beta. Features may change, pause, or be removed, and no guarantee is made about accuracy, availability, or fitness for a particular purpose. To the fullest extent permitted by law, AXScout is not liable for losses or damages arising from use of, or reliance on, the platform.
         </p>
       </SectionCard>
-    </div>
+    </CenteredPage>
   );
 }

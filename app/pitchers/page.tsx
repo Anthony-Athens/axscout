@@ -1,59 +1,132 @@
-import Link from "next/link";
-
 import PageHeader from "@/components/layout/PageHeader";
+import PitcherFilters from "@/components/pitchers/PitcherFilters";
+import PitcherTable from "@/components/pitchers/PitcherTable";
+import PitcherToolNav from "@/components/pitchers/PitcherToolNav";
 import EmptyState from "@/components/ui/EmptyState";
+import SegmentedLinks from "@/components/ui/SegmentedLinks";
 import { getPitcherArchetypeRefreshStatus, listPitcherArchetypes, listPitchers } from "@/lib/data/pitchers";
 import { createPageMetadata } from "@/lib/metadata";
+import {
+  activeFilterCount,
+  explorerHref,
+  filterPitchers,
+  parseSort,
+  sortPitchers,
+  type PitcherExplorerSearch,
+  type PitcherSortKey,
+} from "@/lib/pitcher-explorer";
 
-export const metadata = createPageMetadata({ title: "Pitcher Archetype Explorer", description: "Explore MLB pitcher archetypes, pitch mixes, arsenal profiles, similarity groups, and Statcast-powered pitcher classification with AXScout.", path: "/pitchers" });
-type Search = { q?: string; season?: string; team?: string; archetype?: string; throws?: string; minPitches?: string; sort?: string };
-const pct = (value: number | null) => value === null ? "—" : `${(value * 100).toFixed(1)}%`;
-const num = (value: number | null, digits = 1) => value === null ? "—" : value.toFixed(digits);
+export const metadata = createPageMetadata({
+  title: "Pitcher Archetype Explorer",
+  description: "Explore MLB pitcher archetypes, pitch mixes, arsenal profiles, similarity groups, and Statcast-powered pitcher classification with AXScout.",
+  path: "/pitchers",
+});
 
-export default async function PitchersPage({ searchParams }: { searchParams: Promise<Search> }) {
+/** Sort shortcuts for the phone card layout, where there are no column headers. */
+const MOBILE_SORTS: { key: PitcherSortKey; label: string; direction: "asc" | "desc" }[] = [
+  { key: "name", label: "Name", direction: "asc" },
+  { key: "velocity", label: "Velo", direction: "desc" },
+  { key: "whiff", label: "Whiff", direction: "desc" },
+  { key: "xwoba", label: "xwOBA", direction: "asc" },
+];
+
+export default async function PitchersPage({ searchParams }: { searchParams: Promise<PitcherExplorerSearch> }) {
   const filters = await searchParams;
+  const [pitcherResult, archetypeResult, refreshResult] = await Promise.all([
+    listPitchers(),
+    listPitcherArchetypes(),
+    getPitcherArchetypeRefreshStatus(),
+  ]);
 
-  const [pitcherResult, archetypeResult, refreshResult] = await Promise.all([listPitchers(), listPitcherArchetypes(), getPitcherArchetypeRefreshStatus()]);
   const seasons = [...new Set(pitcherResult.data.map((row) => row.season))].sort((a, b) => b - a);
-  const teams = [...new Map(pitcherResult.data.filter((row) => row.teamAbbreviation).map((row) => [row.teamAbbreviation, { abbreviation: row.teamAbbreviation!, name: row.teamName ?? row.teamAbbreviation! }])).values()].sort((a, b) => a.name.localeCompare(b.name));
+  const teams = [
+    ...new Map(
+      pitcherResult.data
+        .filter((row) => row.teamAbbreviation)
+        .map((row) => [row.teamAbbreviation, { abbreviation: row.teamAbbreviation!, name: row.teamName ?? row.teamAbbreviation! }])
+    ).values(),
+  ].sort((a, b) => a.name.localeCompare(b.name));
+  const archetypes = archetypeResult.data.map((item) => ({ id: item.archetypeId, name: item.name }));
   const hasHandedness = pitcherResult.data.some((row) => row.throws !== null && row.throws.trim() !== "");
-  const tableHeadings = ["Pitcher", "Team", ...(hasHandedness ? ["Hand"] : []), "Primary Archetype", "Primary Pitch", "Fastball Velo", "Whiff Rate", "xwOBA", "Total Pitches"];
-  const minimum = Number(filters.minPitches ?? 300) || 0;
-  let pitchers = pitcherResult.data.filter((row) =>
-    (!filters.q || row.fullName.toLowerCase().includes(filters.q.toLowerCase())) &&
-    (!filters.season || row.season === Number(filters.season)) &&
-    (!filters.team || row.teamAbbreviation === filters.team) &&
-    (!filters.archetype || row.archetypeId === filters.archetype) &&
-    (!hasHandedness || !filters.throws || row.throws === filters.throws) && row.totalPitches >= minimum
-  );
-  const sort = filters.sort ?? "name";
-  pitchers = [...pitchers].sort((a, b) => sort === "velocity" ? (b.fastballVelocity ?? -1) - (a.fastballVelocity ?? -1) : sort === "whiff" ? (b.overallWhiffRate ?? -1) - (a.overallWhiffRate ?? -1) : sort === "confidence" ? (b.archetypeProbability ?? -1) - (a.archetypeProbability ?? -1) : sort === "outlier" ? (b.outlierScore ?? -1) - (a.outlierScore ?? -1) : a.fullName.localeCompare(b.fullName));
+
+  const sort = parseSort(filters);
+  const pitchers = sortPitchers(filterPitchers(pitcherResult.data, filters, hasHandedness), sort.key, sort.direction);
   const unavailable = pitcherResult.error !== null;
-  return <div className="space-y-8">
-    <div className="flex flex-wrap items-start justify-between gap-4">
-      <PageHeader label="Pitcher Intelligence" title="Pitcher Archetype Explorer" description="Explore how MLB pitchers are grouped by arsenal shape, pitch mix, velocity, movement profile, and similar-pitcher relationships." />
+
+  return (
+    <div className="min-w-0 space-y-6 sm:space-y-8">
+      <PageHeader
+        responsive
+        label="Pitcher Intelligence"
+        title="Pitcher Archetype Explorer"
+        description="Explore how MLB pitchers are grouped by arsenal shape, pitch mix, velocity, movement profile, and similar-pitcher relationships."
+      />
+
+      <PitcherToolNav />
+
+      <details className="group rounded-card border border-accent/30 bg-accent/10 text-sm leading-6 text-fg-muted">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 font-semibold text-fg [&::-webkit-details-marker]:hidden">
+          What is a pitcher archetype?
+          <span aria-hidden="true" className="text-fg-subtle transition-transform group-open:rotate-180">▾</span>
+        </summary>
+        <p className="border-t border-accent/20 px-4 py-3">
+          Pitcher archetypes group pitchers with similar pitch mixes, movement profiles, velocity bands, and outcome
+          indicators. These groups help compare pitchers and evaluate matchup context.
+        </p>
+      </details>
+
+      <section id="explore-pitchers" className="min-w-0 scroll-mt-20 space-y-4" aria-labelledby="explore-pitchers-heading">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 id="explore-pitchers-heading" className="text-xl font-semibold text-fg">Explore Pitchers</h2>
+            <p className="mt-1 text-sm text-fg-muted">
+              <span className="tabular-nums">{pitchers.length.toLocaleString()}</span> of{" "}
+              <span className="tabular-nums">{pitcherResult.data.length.toLocaleString()}</span> profiles · select a column header to sort.
+            </p>
+          </div>
+        </div>
+
+        <PitcherFilters
+          filters={filters}
+          seasons={seasons}
+          teams={teams}
+          archetypes={archetypes}
+          hasHandedness={hasHandedness}
+          activeCount={activeFilterCount(filters)}
+        />
+
+        {pitchers.length > 0 && (
+          <SegmentedLinks
+            label="Sort pitchers"
+            className="lg:hidden"
+            segments={MOBILE_SORTS.map((option) => ({
+              label: option.label,
+              href: explorerHref(filters, { sort: option.key, dir: option.direction }),
+              active: sort.key === option.key,
+            }))}
+          />
+        )}
+
+        {pitchers.length ? (
+          <PitcherTable pitchers={pitchers} filters={filters} sort={sort} hasHandedness={hasHandedness} />
+        ) : (
+          <EmptyState
+            title={unavailable ? "Pitcher archetype data is unavailable" : "No pitcher profiles match these filters"}
+            description={
+              unavailable
+                ? "If pitcher archetype data is unavailable, run the pitcher archetype pipeline to populate this page."
+                : "Adjust the filters, or run the pitcher archetype pipeline to populate profiles."
+            }
+            action={unavailable ? undefined : { label: "Reset filters", href: "/pitchers" }}
+          />
+        )}
+
+        <p className="text-xs text-fg-subtle">
+          {refreshResult.data
+            ? `Last refreshed ${new Date(refreshResult.data.finishedAt).toLocaleString()} · ${refreshResult.data.recordsLoaded} output rows`
+            : "No completed pitcher archetype refresh is recorded yet."}
+        </p>
+      </section>
     </div>
-    <nav aria-label="Pitcher archetype tools" className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-      <a href="#explore-pitchers" className="rounded-xl border border-accent/30 bg-accent/10 p-5 transition hover:border-accent/60 hover:bg-accent/15"><span className="text-xs font-semibold uppercase tracking-wide text-accent">Browse profiles</span><span className="mt-2 block text-lg font-bold text-fg">Explore Pitchers</span><span className="mt-1 block text-sm leading-6 text-fg-muted">Search, filter, and compare pitcher arsenals and primary archetypes.</span></a>
-      <Link href="/pitchers/archetypes" className="rounded-xl border border-border bg-surface p-5 shadow-sm transition hover:border-accent/60 hover:bg-surface-raised"><span className="text-xs font-semibold uppercase tracking-wide text-fg-subtle">Understand the groups</span><span className="mt-2 block text-lg font-bold text-fg">View Archetype Library</span><span className="mt-1 block text-sm leading-6 text-fg-muted">Review defining model features and pitchers assigned to each archetype.</span></Link>
-      <Link href="/pitchers/map" className="rounded-xl border border-border bg-surface p-5 shadow-sm transition hover:border-accent/60 hover:bg-surface-raised"><span className="text-xs font-semibold uppercase tracking-wide text-fg-subtle">See similarity space</span><span className="mt-2 block text-lg font-bold text-fg">Open Pitcher Map</span><span className="mt-1 block text-sm leading-6 text-fg-muted">See how pitchers relate when model coordinates are available.</span></Link>
-      <Link href="/matchups" className="rounded-xl border border-border bg-surface p-5 shadow-sm transition hover:border-accent/60 hover:bg-surface-raised"><span className="text-xs font-semibold uppercase tracking-wide text-fg-subtle">Research an opponent</span><span className="mt-2 block text-lg font-bold text-fg">Analyze Matchups</span><span className="mt-1 block text-sm leading-6 text-fg-muted">Compare a team and its hitters against a pitcher’s primary archetype.</span></Link>
-    </nav>
-    <aside className="rounded-xl border border-accent/30 bg-accent/10 p-5 text-sm leading-6 text-fg-muted"><span className="font-semibold text-fg">What is a pitcher archetype?</span> Pitcher archetypes group pitchers with similar pitch mixes, movement profiles, velocity bands, and outcome indicators. These groups help compare pitchers and evaluate matchup context.</aside>
-    <section id="explore-pitchers" className="space-y-4" aria-labelledby="explore-pitchers-heading">
-      <div><h2 id="explore-pitchers-heading" className="text-xl font-semibold text-fg">Explore Pitchers</h2><p className="mt-1 text-sm leading-6 text-fg-muted">Use the filters to compare primary archetypes, arsenal traits, and similarity profiles. Model comparisons use standardized arsenal and pitch-profile features.</p></div>
-    <form className="grid gap-4 rounded-xl border border-border bg-surface p-5 shadow-sm md:grid-cols-2 xl:grid-cols-4">
-      <label className="space-y-1.5 text-sm font-semibold text-fg-muted"><span>Pitcher Search</span><input name="q" defaultValue={filters.q} placeholder="Search pitcher" className="w-full rounded-lg border border-border-strong bg-surface-raised px-3 py-2 font-normal text-fg placeholder:text-fg-subtle focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30" /></label>
-      <label className="space-y-1.5 text-sm font-semibold text-fg-muted"><span>Season</span><select name="season" defaultValue={filters.season ?? ""} className="w-full rounded-lg border border-border-strong bg-surface-raised px-3 py-2 font-normal text-fg placeholder:text-fg-subtle focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"><option value="">All Seasons</option>{seasons.map((season) => <option key={season}>{season}</option>)}</select></label>
-      <label className="space-y-1.5 text-sm font-semibold text-fg-muted"><span>Team</span><select name="team" defaultValue={filters.team ?? ""} className="w-full rounded-lg border border-border-strong bg-surface-raised px-3 py-2 font-normal text-fg placeholder:text-fg-subtle focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"><option value="">All Teams</option>{teams.map((team) => <option key={team.abbreviation} value={team.abbreviation}>{team.name} ({team.abbreviation})</option>)}</select></label>
-      <label className="space-y-1.5 text-sm font-semibold text-fg-muted"><span>Primary Archetype</span><select name="archetype" defaultValue={filters.archetype ?? ""} className="w-full rounded-lg border border-border-strong bg-surface-raised px-3 py-2 font-normal text-fg placeholder:text-fg-subtle focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"><option value="">All Archetypes</option>{archetypeResult.data.map((item) => <option key={item.archetypeId} value={item.archetypeId}>{item.name}</option>)}</select></label>
-      {hasHandedness ? <label className="space-y-1.5 text-sm font-semibold text-fg-muted"><span>Throwing Hand</span><select name="throws" defaultValue={filters.throws ?? ""} className="w-full rounded-lg border border-border-strong bg-surface-raised px-3 py-2 font-normal text-fg placeholder:text-fg-subtle focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"><option value="">All Hands</option><option value="R">Right</option><option value="L">Left</option></select></label> : null}
-      <label className="space-y-1.5 text-sm font-semibold text-fg-muted"><span>Minimum Pitches</span><select name="minPitches" defaultValue={filters.minPitches ?? "300"} className="w-full rounded-lg border border-border-strong bg-surface-raised px-3 py-2 font-normal text-fg placeholder:text-fg-subtle focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"><option value="100">100+</option><option value="300">300+</option><option value="500">500+</option><option value="750">750+</option><option value="1000">1000+</option></select><span className="block text-xs font-normal leading-5 text-fg-subtle">Filters pitchers by the total number of Statcast-tracked pitches used in the archetype model.</span></label>
-      <label className="space-y-1.5 text-sm font-semibold text-fg-muted"><span>Sort By</span><select name="sort" defaultValue={sort} className="w-full rounded-lg border border-border-strong bg-surface-raised px-3 py-2 font-normal text-fg placeholder:text-fg-subtle focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"><option value="name">Name</option><option value="velocity">Fastball Velocity</option><option value="whiff">Whiff Rate</option><option value="confidence">Archetype Confidence</option><option value="outlier">Outlier Score</option></select></label>
-      <button className="self-end rounded-lg bg-accent-strong px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-accent-strong-hover">Apply Filters</button>
-    </form>
-    <p className="text-sm text-fg-subtle">{refreshResult.data ? `Last refreshed ${new Date(refreshResult.data.finishedAt).toLocaleString()} · ${refreshResult.data.recordsLoaded} output rows` : "No completed pitcher archetype refresh is recorded yet."}</p>
-    {pitchers.length ? <div className="overflow-x-auto rounded-xl border border-border bg-surface shadow-sm"><table className={`${hasHandedness ? "min-w-[1080px]" : "min-w-[1020px]"} text-left text-sm`}><thead className="bg-surface-raised text-fg-muted"><tr>{tableHeadings.map((heading) => <th key={heading} className="px-3 py-3 font-semibold">{heading}</th>)}</tr></thead><tbody className="divide-y divide-border">{pitchers.map((pitcher) => <tr key={`${pitcher.mlbPlayerId}-${pitcher.season}-${pitcher.periodEnd}`}><td className="px-3 py-3"><Link href={`/pitchers/${pitcher.mlbPlayerId}`} className="rounded-sm font-semibold text-accent hover:text-fg hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface">{pitcher.fullName}</Link><span className="block text-xs font-normal text-fg-subtle">{pitcher.season}</span></td><td className="px-3 py-3"><span className="font-medium text-fg">{pitcher.teamAbbreviation ?? "Unknown Team"}</span>{pitcher.teamName ? <span className="block text-xs text-fg-subtle">{pitcher.teamName}</span> : null}</td>{hasHandedness ? <td className="px-3 py-3">{pitcher.throws ?? "—"}</td> : null}<td className="px-3 py-3">{pitcher.archetypeName ?? "Unassigned"}</td><td className="px-3 py-3">{pitcher.primaryPitchType ?? "—"}</td><td className="px-3 py-3">{pitcher.fastballVelocity === null ? "—" : `${num(pitcher.fastballVelocity)} mph`}</td><td className="px-3 py-3">{pct(pitcher.overallWhiffRate)}</td><td className="px-3 py-3">{num(pitcher.overallXwobaAllowed, 3)}</td><td className="px-3 py-3">{pitcher.totalPitches.toLocaleString()}</td></tr>)}</tbody></table></div> : <EmptyState title={unavailable ? "Pitcher archetype data is unavailable" : "No pitcher profiles match these filters"} description={unavailable ? "If pitcher archetype data is unavailable, run the pitcher archetype pipeline to populate this page." : "Adjust the filters, or run the pitcher archetype pipeline to populate profiles."} />}
-    </section>
-  </div>;
+  );
 }
