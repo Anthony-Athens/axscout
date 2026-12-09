@@ -37,7 +37,7 @@ export default function TeamSelector({
   return (
     <div>
       {error && (
-        <p role="alert" className="mb-4 text-sm text-red-300">
+        <p role="alert" className="mb-4 text-sm text-negative">
           {error}
         </p>
       )}
@@ -54,22 +54,22 @@ export default function TeamSelector({
               onClick={() => updateFavorite(team.id, isFavorite)}
               className={`rounded-lg border p-4 text-left transition ${
                 isFavorite
-                  ? "border-blue-500 bg-blue-50"
-                  : "border-slate-200 bg-white hover:border-blue-400 hover:bg-blue-50"
+                  ? "border-accent bg-accent/10"
+                  : "border-border bg-surface-raised/40 hover:border-accent/60 hover:bg-surface-raised"
               } ${!isLoggedIn || pending ? "cursor-wait opacity-60" : ""}`}
             >
               <div className="flex items-center justify-between">
-                <p className="font-semibold text-slate-950">{team.name}</p>
-                <span className="rounded bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-700">
+                <p className="font-semibold text-fg">{team.name}</p>
+                <span className="rounded bg-accent/10 px-2 py-1 text-xs font-semibold text-accent">
                   {team.abbreviation}
                 </span>
               </div>
 
-              <p className="mt-2 text-sm text-slate-600">
+              <p className="mt-2 text-sm text-fg-muted">
                 {team.league} {team.division}
               </p>
 
-              <p className="mt-3 text-xs text-slate-500">
+              <p className="mt-3 text-xs text-fg-subtle">
                 {isFavorite ? "Selected" : "Click to select"}
               </p>
             </button>

@@ -53,9 +53,9 @@ export default function WeeklyMetricChart({
 
   if (!points.length) {
     return (
-      <div className="flex min-h-72 flex-col rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-        <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
-        <div className="flex flex-1 items-center justify-center text-sm text-slate-600">
+      <div className="flex min-h-72 flex-col rounded-card border border-border bg-surface p-5 shadow-card">
+        <h3 className="text-sm font-semibold text-fg">{title}</h3>
+        <div className="flex flex-1 items-center justify-center text-sm text-fg-subtle">
           {emptyLabel}
         </div>
       </div>
@@ -82,15 +82,15 @@ export default function WeeklyMetricChart({
   const active = activeIndex === null ? latest : points[activeIndex] ?? latest;
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+    <div className="rounded-card border border-border bg-surface p-5 shadow-card">
       <div className="flex min-h-12 items-start justify-between gap-4">
         <div>
-          <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
-          <p className="mt-1 text-xs text-slate-500">
+          <h3 className="text-sm font-semibold text-fg">{title}</h3>
+          <p className="mt-1 text-xs text-fg-subtle">
             Week of {formatWeek(active.week_start_date)}
           </p>
         </div>
-        <p className="text-xl font-bold text-slate-950">
+        <p className="text-xl font-bold tabular-nums text-fg">
           {formatValue(active.value, valueFormat)}
         </p>
       </div>
@@ -111,17 +111,17 @@ export default function WeeklyMetricChart({
               x2={WIDTH - PADDING.right}
               y1={y}
               y2={y}
-              stroke="#334155"
+              className="stroke-border"
               strokeWidth="1"
               strokeDasharray="4 6"
             />
           );
         })}
 
-        <text x="0" y={PADDING.top + 4} fill="#94a3b8" fontSize="12">
+        <text x="0" y={PADDING.top + 4} className="fill-fg-subtle" fontSize="12">
           {formatValue(rawMax, valueFormat)}
         </text>
-        <text x="0" y={HEIGHT - PADDING.bottom + 4} fill="#94a3b8" fontSize="12">
+        <text x="0" y={HEIGHT - PADDING.bottom + 4} className="fill-fg-subtle" fontSize="12">
           {formatValue(rawMin, valueFormat)}
         </text>
 
@@ -130,7 +130,7 @@ export default function WeeklyMetricChart({
             points={linePoints}
             fill="none"
             stroke={color}
-            strokeWidth="4"
+            strokeWidth="3"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
@@ -143,7 +143,7 @@ export default function WeeklyMetricChart({
             cy={yFor(point.value)}
             r={active.index === point.index ? 7 : 5}
             fill={color}
-            stroke="#0f172a"
+            className="cursor-pointer stroke-surface outline-none"
             strokeWidth="3"
             tabIndex={0}
             onMouseEnter={() => setActiveIndex(pointIndex)}
@@ -157,7 +157,7 @@ export default function WeeklyMetricChart({
         <text
           x={PADDING.left}
           y={HEIGHT - 10}
-          fill="#94a3b8"
+          className="fill-fg-subtle"
           fontSize="12"
           textAnchor="start"
         >
@@ -166,7 +166,7 @@ export default function WeeklyMetricChart({
         <text
           x={WIDTH - PADDING.right}
           y={HEIGHT - 10}
-          fill="#94a3b8"
+          className="fill-fg-subtle"
           fontSize="12"
           textAnchor="end"
         >

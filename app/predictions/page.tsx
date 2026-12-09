@@ -170,23 +170,23 @@ function matchupSummary(prediction: PredictionRow) {
   ];
 
   if (matchups.every((matchup) => !matchup.archetype)) {
-    return <p className="text-slate-500">Context unavailable</p>;
+    return <p className="text-fg-subtle">Context unavailable</p>;
   }
 
   return (
     <div className="space-y-2">
       {matchups.map((matchup) => (
         <div key={matchup.team}>
-          <p className="font-medium text-slate-800">
+          <p className="font-medium text-fg">
             {matchup.team} vs {matchup.archetype ?? "unclassified starter"}
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-fg-subtle">
             OPS {formatDecimal(matchup.ops)} · xwOBA{" "}
             {formatDecimal(matchup.xwoba)} · {matchup.quality ?? "no"} sample
           </p>
         </div>
       ))}
-      <p className="text-xs leading-4 text-slate-500">
+      <p className="text-xs leading-4 text-fg-subtle">
         Descriptive aggregate; low samples are neutral.
       </p>
     </div>
@@ -344,7 +344,7 @@ export default async function PredictionsPage() {
   return (
     <div className="space-y-8">
       <div>
-        <span className="inline-flex rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-blue-700 ring-1 ring-inset ring-blue-200">
+        <span className="inline-flex rounded-full bg-accent/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-accent ring-1 ring-inset ring-accent/30">
           Beta
         </span>
         <div className="mt-4">
@@ -356,9 +356,9 @@ export default async function PredictionsPage() {
         </div>
       </div>
 
-      <aside className="rounded-lg border border-amber-200 bg-amber-50 p-5">
-        <h2 className="font-semibold text-slate-950">Important Disclaimer</h2>
-        <p className="mt-2 max-w-4xl text-sm leading-6 text-slate-700">
+      <aside className="rounded-lg border border-warning/30 bg-warning/10 p-5">
+        <h2 className="font-semibold text-fg">Important Disclaimer</h2>
+        <p className="mt-2 max-w-4xl text-sm leading-6 text-fg-muted">
           AXScout predictions are experimental and provided for informational
           and entertainment purposes only. They are not financial, gambling,
           or betting advice.
@@ -367,10 +367,10 @@ export default async function PredictionsPage() {
 
       <section aria-labelledby="performance-summary-heading">
         <div className="mb-5">
-          <h2 id="performance-summary-heading" className="text-xl font-semibold text-slate-900">
+          <h2 id="performance-summary-heading" className="text-xl font-semibold text-fg">
             Prediction Performance
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-fg-muted">
             Model tracking is still early. Accuracy metrics become more meaningful as more games are scored.
           </p>
         </div>
@@ -386,21 +386,21 @@ export default async function PredictionsPage() {
         <div className="mb-5">
           <h2
             id="predictions-heading"
-            className="text-xl font-semibold text-slate-900"
+            className="text-xl font-semibold text-fg"
           >
             Upcoming Game Predictions
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-fg-muted">
             Rules-based v1 forecasts with deliberately conservative
             probabilities and concise, deterministic reasoning.
           </p>
         </div>
 
         {predictions.length ? (
-          <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+          <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-sm">
             <div className="overflow-x-auto">
               <table className="min-w-[1750px] border-collapse text-left text-sm">
-                <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                <thead className="border-b border-border bg-surface-raised text-fg-muted">
                   <tr>
                     {[
                       "Game",
@@ -424,59 +424,59 @@ export default async function PredictionsPage() {
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-border">
                   {predictions.map((prediction) => (
                     <tr key={prediction.mlb_game_pk} className="align-top">
-                      <td className="whitespace-nowrap px-4 py-4 font-semibold text-slate-950">
+                      <td className="whitespace-nowrap px-4 py-4 font-semibold text-fg">
                         {prediction.away_team} at {prediction.home_team}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-4 text-slate-700">
+                      <td className="whitespace-nowrap px-4 py-4 text-fg-muted">
                         {formatDateTime(
                           timesByPk.get(prediction.mlb_game_pk),
                           prediction.game_date
                         )}
                       </td>
-                      <td className="min-w-60 px-4 py-4 text-slate-700">
+                      <td className="min-w-60 px-4 py-4 text-fg-muted">
                         {expectedStarters(
                           gamesByPk.get(prediction.mlb_game_pk)
                         )}
                       </td>
-                      <td className="min-w-72 px-4 py-4 text-slate-700">
+                      <td className="min-w-72 px-4 py-4 text-fg-muted">
                         {matchupSummary(prediction)}
                       </td>
                       <td className="min-w-64 px-4 py-4">
-                        <p className="font-semibold text-blue-700">
+                        <p className="font-semibold text-accent">
                           {prediction.axscout_lean ?? "--"}
                         </p>
                         {prediction.explanation ? (
-                          <details className="mt-2 text-xs leading-5 text-slate-600">
-                            <summary className="cursor-pointer font-medium text-slate-700">
+                          <details className="mt-2 text-xs leading-5 text-fg-muted">
+                            <summary className="cursor-pointer font-medium text-fg-muted">
                               Why this lean
                             </summary>
                             <p className="mt-1">{prediction.explanation}</p>
                           </details>
                         ) : null}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-4 font-semibold text-slate-950">
+                      <td className="whitespace-nowrap px-4 py-4 font-semibold text-fg">
                         {formatProbability(predictedProbability(prediction))}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-4 text-slate-700">
+                      <td className="whitespace-nowrap px-4 py-4 text-fg-muted">
                         {prediction.confidence ?? "--"}
                       </td>
-                      <td className="min-w-52 px-4 py-4 text-slate-700">
+                      <td className="min-w-52 px-4 py-4 text-fg-muted">
                         {marketLine(prediction)}
                         {prediction.market_sportsbook ? (
-                          <span className="mt-1 block text-xs text-slate-500">
+                          <span className="mt-1 block text-xs text-fg-subtle">
                             {prediction.market_sportsbook}
                           </span>
                         ) : null}
                       </td>
-                      <td className="min-w-56 px-4 py-4 text-slate-700">
+                      <td className="min-w-56 px-4 py-4 text-fg-muted">
                         {prediction.edge_summary ?? "--"}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-4 font-medium capitalize text-blue-700">
+                      <td className="whitespace-nowrap px-4 py-4 font-medium capitalize text-accent">
                         {prediction.prediction_status}
-                        <span className="mt-1 block text-xs font-normal text-slate-500">
+                        <span className="mt-1 block text-xs font-normal text-fg-subtle">
                           v{prediction.model_version}
                         </span>
                       </td>
@@ -487,11 +487,11 @@ export default async function PredictionsPage() {
             </div>
           </div>
         ) : (
-          <div className="rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center shadow-sm">
-            <h3 className="font-semibold text-slate-900">
+          <div className="rounded-lg border border-dashed border-border-strong bg-surface p-8 text-center shadow-sm">
+            <h3 className="font-semibold text-fg">
               Predictions are being prepared.
             </h3>
-            <p className="mt-2 text-sm text-slate-600">
+            <p className="mt-2 text-sm text-fg-muted">
               Check back soon as the rules-based prediction pipeline processes
               the next slate of MLB games.
             </p>
@@ -503,11 +503,11 @@ export default async function PredictionsPage() {
         <div className="mb-5">
           <h2
             id="performance-heading"
-            className="text-xl font-semibold text-slate-900"
+            className="text-xl font-semibold text-fg"
           >
             Prediction Performance
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-fg-muted">
             Completed games scored against the forecast stored for each model
             version.
           </p>
@@ -523,15 +523,15 @@ export default async function PredictionsPage() {
                 {confidenceGroups.map(({ confidence, rows }) => (
                   <div
                     key={confidence}
-                    className="border-b border-slate-200 py-3 sm:border-b-0 sm:border-r sm:pr-4 last:border-0"
+                    className="border-b border-border py-3 sm:border-b-0 sm:border-r sm:pr-4 last:border-0"
                   >
-                    <p className="text-sm font-medium text-slate-500">
+                    <p className="text-sm font-medium text-fg-subtle">
                       {confidence}
                     </p>
-                    <p className="mt-1 text-2xl font-bold text-slate-950">
+                    <p className="mt-1 text-2xl font-bold text-fg">
                       {formatAccuracy(rows)}
                     </p>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-fg-subtle">
                       {rows.length} scored games
                     </p>
                   </div>
@@ -539,15 +539,15 @@ export default async function PredictionsPage() {
               </div>
             </SectionCard>
 
-            <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
-              <div className="border-b border-slate-200 px-5 py-4">
-                <h3 className="font-semibold text-slate-900">
+            <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-sm">
+              <div className="border-b border-border px-5 py-4">
+                <h3 className="font-semibold text-fg">
                   Recent Prediction Results
                 </h3>
               </div>
               <div className="overflow-x-auto">
                 <table className="min-w-[850px] border-collapse text-left text-sm">
-                  <thead className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                  <thead className="border-b border-border bg-surface-raised text-fg-muted">
                     <tr>
                       {[
                         "Date",
@@ -568,29 +568,29 @@ export default async function PredictionsPage() {
                       ))}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-border">
                     {recentResults.map((result) => (
                       <tr
                         key={`${result.mlb_game_pk}-${result.model_name}-${result.model_version}`}
                       >
-                        <td className="whitespace-nowrap px-4 py-3 text-slate-700">
+                        <td className="whitespace-nowrap px-4 py-3 text-fg-muted">
                           {formatGameDate(result.game_date)}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 font-medium text-slate-950">
+                        <td className="whitespace-nowrap px-4 py-3 font-medium text-fg">
                           {result.away_team} at {result.home_team}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-slate-700">
+                        <td className="whitespace-nowrap px-4 py-3 text-fg-muted">
                           {result.predicted_winner ?? "--"}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-slate-700">
+                        <td className="whitespace-nowrap px-4 py-3 text-fg-muted">
                           {result.actual_winner ?? "--"}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3">
                           <span
                             className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
                               result.prediction_correct
-                                ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
-                                : "bg-rose-50 text-rose-700 ring-1 ring-rose-200"
+                                ? "bg-positive/10 text-positive ring-1 ring-positive/30"
+                                : "bg-negative/10 text-negative ring-1 ring-negative/30"
                             }`}
                           >
                             {result.prediction_correct
@@ -598,10 +598,10 @@ export default async function PredictionsPage() {
                               : "Incorrect"}
                           </span>
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-slate-700">
+                        <td className="whitespace-nowrap px-4 py-3 text-fg-muted">
                           {result.confidence ?? "--"}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-slate-600">
+                        <td className="whitespace-nowrap px-4 py-3 text-fg-muted">
                           {result.model_name} v{result.model_version}
                         </td>
                       </tr>
@@ -612,12 +612,12 @@ export default async function PredictionsPage() {
             </div>
           </div>
         ) : (
-          <div className="rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center shadow-sm">
-            <h3 className="font-semibold text-slate-900">
+          <div className="rounded-lg border border-dashed border-border-strong bg-surface p-8 text-center shadow-sm">
+            <h3 className="font-semibold text-fg">
               Prediction tracking will populate after games with
               AXScout-generated predictions are completed.
             </h3>
-            <p className="mx-auto mt-2 max-w-2xl text-sm leading-6 text-slate-600">
+            <p className="mx-auto mt-2 max-w-2xl text-sm leading-6 text-fg-muted">
               Completed historical games are intentionally not scored unless a
               prediction existed before first pitch, to avoid look-ahead bias.
             </p>
@@ -633,17 +633,17 @@ export default async function PredictionsPage() {
           {roadmap.map((item) => (
             <article
               key={item.title}
-              className="border-l-2 border-blue-200 py-2 pl-4"
+              className="border-l-2 border-accent/40 py-2 pl-4"
             >
               <div className="flex items-start justify-between gap-3">
-                <h3 className="text-sm font-semibold text-slate-950">
+                <h3 className="text-sm font-semibold text-fg">
                   {item.title}
                 </h3>
-                <span className="shrink-0 text-xs font-semibold text-blue-600">
+                <span className="shrink-0 text-xs font-semibold text-accent">
                   {item.status}
                 </span>
               </div>
-              <p className="mt-2 text-sm leading-6 text-slate-600">
+              <p className="mt-2 text-sm leading-6 text-fg-muted">
                 {item.description}
               </p>
             </article>
@@ -659,7 +659,7 @@ export default async function PredictionsPage() {
           {dataFoundation.map((source) => (
             <li
               key={source}
-              className="border-b border-slate-200 py-3 text-sm font-medium text-slate-700"
+              className="border-b border-border py-3 text-sm font-medium text-fg-muted"
             >
               {source}
             </li>

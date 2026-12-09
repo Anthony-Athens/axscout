@@ -18,7 +18,7 @@ const inquiryTypes = [
 ] as const;
 
 const fieldClassName =
-  "mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-900 outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20";
+  "mt-2 w-full rounded-lg border border-border-strong bg-surface-raised px-3 py-2.5 text-fg outline-none placeholder:text-fg-subtle focus:border-accent focus:ring-2 focus:ring-accent/30";
 
 export default function ContactForm() {
   const [submission, setSubmission] = useState<SubmissionState>({ status: "idle" });
@@ -82,8 +82,8 @@ export default function ContactForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       <div className="grid gap-5 sm:grid-cols-2">
-        <label className="text-sm font-medium text-slate-800">
-          Name <span className="text-red-600">*</span>
+        <label className="text-sm font-medium text-fg-muted">
+          Name <span className="text-negative">*</span>
           <input
             name="name"
             type="text"
@@ -93,8 +93,8 @@ export default function ContactForm() {
             className={fieldClassName}
           />
         </label>
-        <label className="text-sm font-medium text-slate-800">
-          Email <span className="text-red-600">*</span>
+        <label className="text-sm font-medium text-fg-muted">
+          Email <span className="text-negative">*</span>
           <input
             name="email"
             type="email"
@@ -106,8 +106,8 @@ export default function ContactForm() {
         </label>
       </div>
 
-      <label className="block text-sm font-medium text-slate-800">
-        Inquiry type <span className="text-red-600">*</span>
+      <label className="block text-sm font-medium text-fg-muted">
+        Inquiry type <span className="text-negative">*</span>
         <select
           name="inquiry_type"
           required
@@ -125,13 +125,13 @@ export default function ContactForm() {
       </label>
 
       {inquiryType === "Bug report" && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <p className="rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning">
           Please include the page URL, what happened, what you expected, and your browser or device when relevant.
         </p>
       )}
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <label className="text-sm font-medium text-slate-800">
+        <label className="text-sm font-medium text-fg-muted">
           Company or organization
           <input
             name="company_or_organization"
@@ -141,7 +141,7 @@ export default function ContactForm() {
             className={fieldClassName}
           />
         </label>
-        <label className="text-sm font-medium text-slate-800">
+        <label className="text-sm font-medium text-fg-muted">
           Website or social profile
           <input
             name="website_or_social"
@@ -155,7 +155,7 @@ export default function ContactForm() {
       </div>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <label className="text-sm font-medium text-slate-800">
+        <label className="text-sm font-medium text-fg-muted">
           Related page
           <input
             name="related_page"
@@ -165,7 +165,7 @@ export default function ContactForm() {
             className={fieldClassName}
           />
         </label>
-        <label className="text-sm font-medium text-slate-800">
+        <label className="text-sm font-medium text-fg-muted">
           Preferred contact method
           <select name="preferred_contact_method" className={fieldClassName} defaultValue="Email">
             <option>Email</option>
@@ -175,8 +175,8 @@ export default function ContactForm() {
         </label>
       </div>
 
-      <label className="block text-sm font-medium text-slate-800">
-        Message <span className="text-red-600">*</span>
+      <label className="block text-sm font-medium text-fg-muted">
+        Message <span className="text-negative">*</span>
         <textarea
           name="message"
           rows={8}
@@ -186,7 +186,7 @@ export default function ContactForm() {
           className={fieldClassName}
           placeholder="Tell us what you are exploring, what went wrong, or how you would like to collaborate."
         />
-        <span className="mt-2 block text-xs leading-5 text-slate-500">
+        <span className="mt-2 block text-xs leading-5 text-fg-subtle">
           Include enough context for us to understand and respond to your request.
         </span>
       </label>
@@ -202,20 +202,20 @@ export default function ContactForm() {
         <button
           type="submit"
           disabled={isSubmitting}
-          className="rounded-lg bg-blue-600 px-5 py-3 font-semibold text-white transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+          className="rounded-lg bg-accent-strong px-5 py-3 font-semibold text-white transition hover:bg-accent-strong-hover focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 focus:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isSubmitting ? "Sending..." : "Send Inquiry"}
         </button>
-        <p className="text-sm text-slate-500">Your email is used only to respond to this inquiry.</p>
+        <p className="text-sm text-fg-subtle">Your email is used only to respond to this inquiry.</p>
       </div>
 
       {submission.status === "success" && (
-        <p role="status" aria-live="polite" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        <p role="status" aria-live="polite" className="rounded-lg border border-positive/30 bg-positive/10 px-4 py-3 text-sm text-positive">
           {submission.message}
         </p>
       )}
       {submission.status === "error" && (
-        <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+        <p role="alert" className="rounded-lg border border-negative/30 bg-negative/10 px-4 py-3 text-sm text-negative">
           {submission.message}
         </p>
       )}

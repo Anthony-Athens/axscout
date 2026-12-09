@@ -208,10 +208,10 @@ export default async function TeamTrendsPage({
 
       <section className="mt-8" aria-labelledby="overall-heading">
         <div className="mb-5">
-          <h2 id="overall-heading" className="text-xl font-semibold text-slate-900">
+          <h2 id="overall-heading" className="text-xl font-semibold text-fg">
             Overall Summary
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-fg-muted">
             Season-to-date results and recent 14-game form.
           </p>
         </div>
@@ -247,10 +247,10 @@ export default async function TeamTrendsPage({
 
       <section className="mt-8" aria-labelledby="offense-heading">
         <div className="mb-5">
-          <h2 id="offense-heading" className="text-xl font-semibold text-slate-900">
+          <h2 id="offense-heading" className="text-xl font-semibold text-fg">
             Offensive Statistics
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-fg-muted">
             Season-to-date batting and contact-quality metrics.
           </p>
         </div>
@@ -272,10 +272,10 @@ export default async function TeamTrendsPage({
 
       <section className="mt-8" aria-labelledby="pitching-heading">
         <div className="mb-5">
-          <h2 id="pitching-heading" className="text-xl font-semibold text-slate-900">
+          <h2 id="pitching-heading" className="text-xl font-semibold text-fg">
             Pitching Statistics
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-fg-muted">
             Season-to-date official results and Statcast pitch quality.
           </p>
         </div>
@@ -304,10 +304,10 @@ export default async function TeamTrendsPage({
 
       <section className="mt-8" aria-labelledby="offense-trends-heading">
         <div className="mb-5">
-          <h2 id="offense-trends-heading" className="text-xl font-semibold text-slate-900">
+          <h2 id="offense-trends-heading" className="text-xl font-semibold text-fg">
             Weekly Offensive Trends
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-fg-muted">
             Calendar-week movement across the latest available Statcast window.
           </p>
         </div>
@@ -340,10 +340,10 @@ export default async function TeamTrendsPage({
 
       <section className="mt-8" aria-labelledby="pitching-trends-heading">
         <div className="mb-5">
-          <h2 id="pitching-trends-heading" className="text-xl font-semibold text-slate-900">
+          <h2 id="pitching-trends-heading" className="text-xl font-semibold text-fg">
             Weekly Pitching Trends
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-fg-muted">
             Calendar-week pitching volume and pitch-quality movement.
           </p>
         </div>

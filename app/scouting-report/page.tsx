@@ -1322,11 +1322,11 @@ export default async function ScoutingReportPage({
         <div className="mb-5">
           <h2
             id="season-comparison-heading"
-            className="text-xl font-semibold text-slate-900"
+            className="text-xl font-semibold text-fg"
           >
             Season Comparison
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-fg-muted">
             Season-to-date results, offense, and pitching metrics.
           </p>
         </div>
@@ -1358,11 +1358,11 @@ export default async function ScoutingReportPage({
         <div className="mb-5">
           <h2
             id="expected-starters-heading"
-            className="text-xl font-semibold text-slate-900"
+            className="text-xl font-semibold text-fg"
           >
             Expected Starting Pitchers
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-fg-muted">
             Next 3 expected starters for each selected team.
           </p>
         </div>
@@ -1388,11 +1388,11 @@ export default async function ScoutingReportPage({
         <div className="mb-5">
           <h2
             id="rolling-comparison-heading"
-            className="text-xl font-semibold text-slate-900"
+            className="text-xl font-semibold text-fg"
           >
             Rolling 14 Comparison
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-fg-muted">
             Recent results and per-game run production.
           </p>
         </div>
@@ -1439,11 +1439,11 @@ export default async function ScoutingReportPage({
         <div className="mb-5">
           <h2
             id="offense-comparison-heading"
-            className="text-xl font-semibold text-slate-900"
+            className="text-xl font-semibold text-fg"
           >
             Offensive Comparison - Last 7 Days
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-fg-muted">
             Rolling team offense across the latest seven calendar days.
           </p>
         </div>
@@ -1496,11 +1496,11 @@ export default async function ScoutingReportPage({
         <div className="mb-5">
           <h2
             id="pitching-comparison-heading"
-            className="text-xl font-semibold text-slate-900"
+            className="text-xl font-semibold text-fg"
           >
             Pitching Comparison - Last 7 Days
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-fg-muted">
             Rolling team pitching across the latest seven calendar days.
           </p>
         </div>
@@ -1571,11 +1571,11 @@ export default async function ScoutingReportPage({
         <div className="mb-5">
           <h2
             id="offense-leaders-heading"
-            className="text-xl font-semibold text-slate-900"
+            className="text-xl font-semibold text-fg"
           >
             Top Offensive Players
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-fg-muted">
             OPS leaders with a minimum of 2.5 plate appearances per team game.
           </p>
         </div>
@@ -1599,11 +1599,11 @@ export default async function ScoutingReportPage({
         <div className="mb-5">
           <h2
             id="pitching-leaders-heading"
-            className="text-xl font-semibold text-slate-900"
+            className="text-xl font-semibold text-fg"
           >
             Top Pitching Players
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-fg-muted">
             Lowest ERA among pitchers with at least three batters faced per team game.
           </p>
         </div>
@@ -1627,11 +1627,11 @@ export default async function ScoutingReportPage({
         <div className="mb-5">
           <h2
             id="rolling-offense-heading"
-            className="text-xl font-semibold text-slate-900"
+            className="text-xl font-semibold text-fg"
           >
             Offensive Players - Last 7 Days
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-fg-muted">
             Hot and cold OPS rankings with at least 10 plate appearances.
           </p>
         </div>
@@ -1687,11 +1687,11 @@ export default async function ScoutingReportPage({
         <div className="mb-5">
           <h2
             id="rolling-pitching-heading"
-            className="text-xl font-semibold text-slate-900"
+            className="text-xl font-semibold text-fg"
           >
             Pitching Players - Last 7 Days
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-fg-muted">
             Lowest and highest ERA results with at least 10 batters faced.
           </p>
         </div>
@@ -1747,11 +1747,11 @@ export default async function ScoutingReportPage({
         <div className="mb-5">
           <h2
             id="injury-report-heading"
-            className="text-xl font-semibold text-slate-900"
+            className="text-xl font-semibold text-fg"
           >
             Injury Report
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-fg-muted">
             Active injured-list context from official MLB roster status.
           </p>
         </div>

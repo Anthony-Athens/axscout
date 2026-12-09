@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -41,6 +41,11 @@ export const metadata: Metadata = {
   },
 };
 
+export const viewport: Viewport = {
+  themeColor: "#0b1018",
+  colorScheme: "dark",
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -49,11 +54,18 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} bg-slate-50 text-slate-950 antialiased`}
+        className={`${geistSans.variable} ${geistMono.variable} bg-bg text-fg antialiased`}
       >
+        <a
+          href="#main-content"
+          className="sr-only rounded-lg bg-accent-strong px-4 py-2 font-semibold text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50"
+        >
+          Skip to content
+        </a>
+
         <Navbar />
 
-        <main className="mx-auto min-h-screen max-w-7xl px-6 py-10">
+        <main id="main-content" className="mx-auto min-h-screen max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
           {children}
         </main>
 

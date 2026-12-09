@@ -61,14 +61,14 @@ export default async function EditBlogPostPage({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <Link
           href="/blog/admin"
-          className="text-sm font-semibold text-blue-700 hover:text-blue-800"
+          className="text-sm font-semibold text-accent hover:text-fg"
         >
           Back to My Posts
         </Link>
         {post.status === "published" ? (
           <Link
             href={`/blog/${post.slug}`}
-            className="text-sm font-semibold text-blue-700 hover:text-blue-800"
+            className="text-sm font-semibold text-accent hover:text-fg"
           >
             View Published Article
           </Link>
@@ -83,7 +83,7 @@ export default async function EditBlogPostPage({
         {saved && savedMessages[saved] ? (
           <p
             role="status"
-            className="mb-6 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+            className="mb-6 rounded-lg border border-positive/30 bg-positive/10 px-4 py-3 text-sm text-positive"
           >
             {savedMessages[saved]}
           </p>

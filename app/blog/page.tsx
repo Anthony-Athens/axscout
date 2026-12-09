@@ -39,7 +39,7 @@ export default async function BlogPage() {
         {user ? (
           <Link
             href="/blog/admin"
-            className="rounded-lg border border-blue-200 bg-white px-4 py-2.5 text-sm font-semibold text-blue-700 shadow-sm hover:bg-blue-50"
+            className="rounded-lg border border-accent/30 bg-surface px-4 py-2.5 text-sm font-semibold text-accent transition-colors hover:bg-accent/10"
           >
             Manage Posts
           </Link>
@@ -54,7 +54,7 @@ export default async function BlogPage() {
           {posts.map((post) => (
             <article
               key={post.id}
-              className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm"
+              className="overflow-hidden rounded-card border border-border bg-surface shadow-card transition-colors hover:border-accent/40"
             >
               {post.cover_image_url ? (
                 // Blog images are author-provided remote URLs from arbitrary hosts.
@@ -67,23 +67,23 @@ export default async function BlogPage() {
                 />
               ) : null}
               <div className="p-6">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-slate-500">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-fg-subtle">
                   <time dateTime={post.published_at ?? undefined}>
                     {formatDate(post.published_at)}
                   </time>
                   <span aria-hidden="true">|</span>
                   <span>{post.author_name ?? "AXScout"}</span>
                 </div>
-                <h2 className="mt-3 text-xl font-bold text-slate-950">
+                <h2 className="mt-3 text-xl font-bold text-fg">
                   <Link
                     href={`/blog/${post.slug}`}
-                    className="hover:text-blue-700"
+                    className="transition-colors hover:text-accent"
                   >
                     {post.title}
                   </Link>
                 </h2>
                 {post.subtitle || post.excerpt ? (
-                  <p className="mt-3 line-clamp-3 text-sm leading-6 text-slate-600">
+                  <p className="mt-3 line-clamp-3 text-sm leading-6 text-fg-muted">
                     {post.subtitle ?? post.excerpt}
                   </p>
                 ) : null}
@@ -92,7 +92,7 @@ export default async function BlogPage() {
                     {post.tags.map((tag) => (
                       <li
                         key={tag}
-                        className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700"
+                        className="rounded-full bg-accent/10 px-2.5 py-1 text-xs font-semibold text-accent ring-1 ring-inset ring-accent/30"
                       >
                         {tag}
                       </li>
@@ -101,7 +101,7 @@ export default async function BlogPage() {
                 ) : null}
                 <Link
                   href={`/blog/${post.slug}`}
-                  className="mt-6 inline-flex text-sm font-semibold text-blue-700 hover:text-blue-800"
+                  className="mt-6 inline-flex text-sm font-semibold text-accent hover:text-fg"
                 >
                   Read article
                 </Link>
@@ -110,11 +110,11 @@ export default async function BlogPage() {
           ))}
         </section>
       ) : (
-        <div className="rounded-lg border border-dashed border-slate-300 bg-white p-10 text-center shadow-sm">
-          <h2 className="text-lg font-semibold text-slate-900">
+        <div className="rounded-card border border-dashed border-border-strong bg-surface/60 p-10 text-center">
+          <h2 className="text-lg font-semibold text-fg">
             Articles are coming soon.
           </h2>
-          <p className="mt-2 text-sm text-slate-600">
+          <p className="mt-2 text-sm text-fg-muted">
             AXScout analysis and research will appear here as it is published.
           </p>
         </div>

@@ -15,7 +15,7 @@ type BlogAction = (
 ) => Promise<BlogFormState>;
 
 const fieldClass =
-  "w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20";
+  "w-full rounded-lg border border-border-strong bg-surface-raised px-4 py-3 text-fg outline-none placeholder:text-fg-subtle focus:border-accent focus:ring-2 focus:ring-accent/30";
 
 export default function BlogPostForm({ post }: BlogPostFormProps) {
   const action: BlogAction = post
@@ -29,7 +29,7 @@ export default function BlogPostForm({ post }: BlogPostFormProps) {
         <div>
           <label
             htmlFor="title"
-            className="mb-2 block text-sm font-medium text-slate-700"
+            className="mb-2 block text-sm font-medium text-fg-muted"
           >
             Title
           </label>
@@ -42,7 +42,7 @@ export default function BlogPostForm({ post }: BlogPostFormProps) {
             className={fieldClass}
           />
           {state.fieldErrors?.title ? (
-            <p className="mt-2 text-sm text-red-700">
+            <p className="mt-2 text-sm text-negative">
               {state.fieldErrors.title}
             </p>
           ) : null}
@@ -51,7 +51,7 @@ export default function BlogPostForm({ post }: BlogPostFormProps) {
         <div>
           <label
             htmlFor="slug"
-            className="mb-2 block text-sm font-medium text-slate-700"
+            className="mb-2 block text-sm font-medium text-fg-muted"
           >
             Slug
           </label>
@@ -64,11 +64,11 @@ export default function BlogPostForm({ post }: BlogPostFormProps) {
             className={fieldClass}
           />
           {state.fieldErrors?.slug ? (
-            <p className="mt-2 text-sm text-red-700">
+            <p className="mt-2 text-sm text-negative">
               {state.fieldErrors.slug}
             </p>
           ) : (
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-2 text-xs text-fg-subtle">
               Lowercase letters, numbers, and hyphens only.
             </p>
           )}
@@ -78,7 +78,7 @@ export default function BlogPostForm({ post }: BlogPostFormProps) {
       <div>
         <label
           htmlFor="subtitle"
-          className="mb-2 block text-sm font-medium text-slate-700"
+          className="mb-2 block text-sm font-medium text-fg-muted"
         >
           Subtitle
         </label>
@@ -93,7 +93,7 @@ export default function BlogPostForm({ post }: BlogPostFormProps) {
       <div>
         <label
           htmlFor="excerpt"
-          className="mb-2 block text-sm font-medium text-slate-700"
+          className="mb-2 block text-sm font-medium text-fg-muted"
         >
           Excerpt
         </label>
@@ -110,7 +110,7 @@ export default function BlogPostForm({ post }: BlogPostFormProps) {
         <div>
           <label
             htmlFor="coverImageUrl"
-            className="mb-2 block text-sm font-medium text-slate-700"
+            className="mb-2 block text-sm font-medium text-fg-muted"
           >
             Cover Image URL
           </label>
@@ -123,7 +123,7 @@ export default function BlogPostForm({ post }: BlogPostFormProps) {
             className={fieldClass}
           />
           {state.fieldErrors?.coverImageUrl ? (
-            <p className="mt-2 text-sm text-red-700">
+            <p className="mt-2 text-sm text-negative">
               {state.fieldErrors.coverImageUrl}
             </p>
           ) : null}
@@ -132,7 +132,7 @@ export default function BlogPostForm({ post }: BlogPostFormProps) {
         <div>
           <label
             htmlFor="tags"
-            className="mb-2 block text-sm font-medium text-slate-700"
+            className="mb-2 block text-sm font-medium text-fg-muted"
           >
             Tags
           </label>
@@ -143,7 +143,7 @@ export default function BlogPostForm({ post }: BlogPostFormProps) {
             placeholder="Statcast, Team Trends, Scouting"
             className={fieldClass}
           />
-          <p className="mt-2 text-xs text-slate-500">
+          <p className="mt-2 text-xs text-fg-subtle">
             Separate tags with commas.
           </p>
         </div>
@@ -152,7 +152,7 @@ export default function BlogPostForm({ post }: BlogPostFormProps) {
       <div>
         <label
           htmlFor="content"
-          className="mb-2 block text-sm font-medium text-slate-700"
+          className="mb-2 block text-sm font-medium text-fg-muted"
         >
           Article Content (Markdown)
         </label>
@@ -164,12 +164,12 @@ export default function BlogPostForm({ post }: BlogPostFormProps) {
           required
           className={`${fieldClass} font-mono text-sm leading-6`}
         />
-        <p className="mt-2 text-sm leading-6 text-slate-600">
+        <p className="mt-2 text-sm leading-6 text-fg-muted">
           Add visual aids by pasting image URLs into the content using Markdown
           syntax: ![description](https://image-url.com/chart.png).
         </p>
         {state.fieldErrors?.content ? (
-          <p className="mt-2 text-sm text-red-700">
+          <p className="mt-2 text-sm text-negative">
             {state.fieldErrors.content}
           </p>
         ) : null}
@@ -178,19 +178,19 @@ export default function BlogPostForm({ post }: BlogPostFormProps) {
       {state.error ? (
         <p
           role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+          className="rounded-lg border border-negative/30 bg-negative/10 px-4 py-3 text-sm text-negative"
         >
           {state.error}
         </p>
       ) : null}
 
-      <div className="flex flex-wrap gap-3 border-t border-slate-200 pt-6">
+      <div className="flex flex-wrap gap-3 border-t border-border pt-6">
         <button
           type="submit"
           name="intent"
           value="draft"
           disabled={pending}
-          className="rounded-lg border border-slate-300 bg-white px-5 py-3 font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60"
+          className="rounded-lg border border-border-strong bg-surface px-5 py-3 font-semibold text-fg transition-colors hover:bg-surface-raised disabled:cursor-wait disabled:opacity-60"
         >
           {pending ? "Saving..." : "Save Draft"}
         </button>
@@ -199,7 +199,7 @@ export default function BlogPostForm({ post }: BlogPostFormProps) {
           name="intent"
           value="publish"
           disabled={pending}
-          className="rounded-lg bg-blue-600 px-5 py-3 font-semibold text-white hover:bg-blue-700 disabled:cursor-wait disabled:opacity-60"
+          className="rounded-lg bg-accent-strong px-5 py-3 font-semibold text-white transition-colors hover:bg-accent-strong-hover disabled:cursor-wait disabled:opacity-60"
         >
           {pending ? "Saving..." : "Publish"}
         </button>

@@ -25,7 +25,7 @@ export default async function NewBlogPostPage() {
     <div className="space-y-6">
       <Link
         href="/blog/admin"
-        className="text-sm font-semibold text-blue-700 hover:text-blue-800"
+        className="text-sm font-semibold text-accent hover:text-fg"
       >
         Back to My Posts
       </Link>

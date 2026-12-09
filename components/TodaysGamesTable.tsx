@@ -33,7 +33,7 @@ function ProbablePitcher({
   return playerId ? (
     <Link
       href={`/trends/individual?playerId=${playerId}`}
-      className="font-medium text-slate-800 hover:text-blue-600"
+      className="font-medium text-fg hover:text-accent"
     >
       {name}
     </Link>
@@ -44,7 +44,7 @@ function ProbablePitcher({
 
 export default function TodaysGamesTable({ games }: { games: GameRow[] }) {
   if (!games.length) {
-    return <p className="text-sm text-slate-600">No games found for today.</p>;
+    return <p className="text-sm text-fg-muted">No games found for today.</p>;
   }
 
   const getAbbreviation = (
@@ -60,7 +60,7 @@ export default function TodaysGamesTable({ games }: { games: GameRow[] }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
-        <thead className="border-b border-slate-200 text-slate-600">
+        <thead className="border-b border-border text-fg-muted">
           <tr>
             <th className="py-3">Matchup</th>
             <th className="py-3">Probable Starters</th>
@@ -71,22 +71,22 @@ export default function TodaysGamesTable({ games }: { games: GameRow[] }) {
 
         <tbody>
           {games.map((game) => (
-            <tr key={game.mlb_game_pk} className="border-b border-slate-100">
-              <td className="py-3 pr-6 font-semibold text-slate-950">
+            <tr key={game.mlb_game_pk} className="border-b border-border">
+              <td className="py-3 pr-6 font-semibold text-fg">
                 {getAbbreviation(game.away_team)} @ {getAbbreviation(game.home_team)}
               </td>
 
-              <td className="py-3 pr-6 text-slate-700">
+              <td className="py-3 pr-6 text-fg-muted">
                 <div className="space-y-1 text-xs sm:text-sm">
                   <p>
-                    <span className="font-medium text-slate-500">Away:</span>{" "}
+                    <span className="font-medium text-fg-subtle">Away:</span>{" "}
                     <ProbablePitcher
                       playerId={game.away_probable_pitcher_mlb_id}
                       name={game.away_probable_pitcher_name}
                     />
                   </p>
                   <p>
-                    <span className="font-medium text-slate-500">Home:</span>{" "}
+                    <span className="font-medium text-fg-subtle">Home:</span>{" "}
                     <ProbablePitcher
                       playerId={game.home_probable_pitcher_mlb_id}
                       name={game.home_probable_pitcher_name}
@@ -95,9 +95,9 @@ export default function TodaysGamesTable({ games }: { games: GameRow[] }) {
                 </div>
               </td>
 
-              <td className="py-3 pr-6 text-slate-800">{game.status ?? "--"}</td>
+              <td className="py-3 pr-6 text-fg">{game.status ?? "--"}</td>
 
-              <td className="py-3 text-slate-800">
+              <td className="py-3 text-fg">
                 {game.away_score ?? "-"} - {game.home_score ?? "-"}
               </td>
             </tr>

@@ -1,15 +1,18 @@
+import Card from "@/components/ui/Card";
+import Stat, { type StatDelta } from "@/components/ui/Stat";
+
 type StatCardProps = {
   label: string;
   value: string | number;
   helperText?: string;
+  rank?: string;
+  delta?: StatDelta;
 };
 
-export default function StatCard({ label, value, helperText }: StatCardProps) {
+export default function StatCard({ label, value, helperText, rank, delta }: StatCardProps) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-      <p className="text-sm font-medium text-slate-500">{label}</p>
-      <p className="mt-2 text-3xl font-bold text-slate-950">{value}</p>
-      {helperText && <p className="mt-2 text-sm text-slate-500">{helperText}</p>}
-    </div>
+    <Card padding="sm" className="sm:p-5">
+      <Stat label={label} value={value} helperText={helperText} rank={rank} delta={delta} />
+    </Card>
   );
 }

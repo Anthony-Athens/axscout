@@ -28,15 +28,15 @@ export default function ContactPage() {
         </SectionCard>
 
         <aside className="space-y-5">
-          <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="text-lg font-semibold text-slate-900">Good reasons to reach out</h2>
-            <ul className="mt-4 space-y-3 text-sm leading-6 text-slate-600">
+          <section className="rounded-card border border-border bg-surface p-6 shadow-card">
+            <h2 className="text-lg font-semibold text-fg">Good reasons to reach out</h2>
+            <ul className="mt-4 list-disc space-y-3 pl-5 text-sm leading-6 text-fg-muted marker:text-accent">
               <li>Report a bug or questionable data point.</li>
               <li>Suggest a feature, metric, or scouting workflow.</li>
               <li>Request custom team, player, or matchup analysis.</li>
               <li>Discuss research, media, data, or product collaboration.</li>
             </ul>
-            <p className="mt-4 border-t border-slate-200 pt-4 text-sm leading-6 text-slate-500">
+            <p className="mt-4 border-t border-border pt-4 text-sm leading-6 text-fg-subtle">
               Specific examples, URLs, and device details help us investigate quickly.
             </p>
           </section>

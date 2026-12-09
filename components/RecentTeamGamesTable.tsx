@@ -33,13 +33,13 @@ export default function RecentTeamGamesTable({
   games: RecentTeamGame[];
 }) {
   if (!games.length) {
-    return <p className="text-sm text-slate-600">No completed games found.</p>;
+    return <p className="text-sm text-fg-muted">No completed games found.</p>;
   }
 
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
-        <thead className="border-b border-slate-200 text-slate-600">
+        <thead className="border-b border-border-strong text-xs uppercase tracking-wide text-fg-subtle">
           <tr>
             <th className="py-3 pr-4">Date</th>
             <th className="py-3 pr-4">Opponent</th>
@@ -52,26 +52,26 @@ export default function RecentTeamGamesTable({
         </thead>
         <tbody>
           {games.map((game) => (
-            <tr key={game.mlb_game_pk} className="border-b border-slate-900">
-              <td className="py-3 pr-4 text-slate-800">
+            <tr key={game.mlb_game_pk} className="border-b border-border transition-colors hover:bg-surface-raised/60">
+              <td className="py-3 pr-4 tabular-nums text-fg-muted">
                 {formatGameDate(game.game_date)}
               </td>
-              <td className="py-3 pr-4 font-semibold text-slate-950">
+              <td className="py-3 pr-4 font-semibold text-fg">
                 {game.opponent_abbreviation}
               </td>
-              <td className="py-3 pr-4 text-slate-800">
+              <td className="py-3 pr-4 tabular-nums text-fg-muted">
                 {game.is_home ? "Home" : "Away"}
               </td>
-              <td className="py-3 pr-4 font-semibold text-slate-900">
+              <td className={`py-3 pr-4 font-semibold ${game.wins > game.losses ? "text-positive" : "text-negative"}`}>
                 {game.wins > game.losses ? "W" : "L"}
               </td>
-              <td className="py-3 pr-4 text-slate-800">
+              <td className="py-3 pr-4 tabular-nums text-fg-muted">
                 {game.runs_scored ?? "--"}
               </td>
-              <td className="py-3 pr-4 text-slate-800">
+              <td className="py-3 pr-4 tabular-nums text-fg-muted">
                 {game.runs_allowed ?? "--"}
               </td>
-              <td className="py-3 text-slate-800">
+              <td className="py-3 tabular-nums text-fg-muted">
                 {formatDifferential(game.run_differential)}
               </td>
             </tr>
