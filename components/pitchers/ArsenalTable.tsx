@@ -1,6 +1,6 @@
 import DataTable, { type DataTableColumn } from "@/components/ui/DataTable";
 import PitchTypeChip from "@/components/ui/PitchTypeChip";
-import { formatNum, formatPct, formatRate } from "@/lib/pitcher-explorer";
+import { mph, num, pct, rate, rpm } from "@/lib/format";
 
 type Detail = "full" | "compact";
 
@@ -31,19 +31,19 @@ export default function ArsenalTable({ arsenal, detail = "full" }: { arsenal: Pi
       header: "Pitch",
       cell: (pitch) => <PitchTypeChip code={pitch.pitchType} name={pitch.pitchName} showName bare />,
     },
-    { key: "usage", header: "Usage", numeric: true, cell: (pitch) => formatPct(pitch.usageRate) },
+    { key: "usage", header: "Usage", numeric: true, cell: (pitch) => pct(pitch.usageRate) },
     ...(full ? [{ key: "count", header: "Count", numeric: true, cell: (pitch: PitchArsenalRow) => pitch.pitchCount?.toLocaleString() ?? "—" }] : []),
-    { key: "velo", header: "Velo", numeric: true, cell: (pitch) => pitch.avgVelocity === null ? "—" : `${formatNum(pitch.avgVelocity)} mph` },
-    { key: "spin", header: "Spin", numeric: true, cell: (pitch) => pitch.avgSpinRate === null ? "—" : `${formatNum(pitch.avgSpinRate, 0)} rpm` },
+    { key: "velo", header: "Velo", numeric: true, cell: (pitch) => mph(pitch.avgVelocity) },
+    { key: "spin", header: "Spin", numeric: true, cell: (pitch) => rpm(pitch.avgSpinRate) },
     ...(full
       ? [
-          { key: "ivb", header: "Vert", numeric: true, cell: (pitch: PitchArsenalRow) => formatNum(pitch.avgIvb ?? null) },
-          { key: "hb", header: "Horz", numeric: true, cell: (pitch: PitchArsenalRow) => formatNum(pitch.avgHorizontalBreak ?? null) },
+          { key: "ivb", header: "Vert", numeric: true, cell: (pitch: PitchArsenalRow) => num(pitch.avgIvb) },
+          { key: "hb", header: "Horz", numeric: true, cell: (pitch: PitchArsenalRow) => num(pitch.avgHorizontalBreak) },
         ]
       : []),
-    { key: "whiff", header: "Whiff", numeric: true, cell: (pitch) => formatPct(pitch.whiffRate) },
-    { key: "csw", header: "CSW", numeric: true, cell: (pitch) => formatPct(pitch.cswRate) },
-    ...(full ? [{ key: "xwoba", header: "xwOBA", numeric: true, cell: (pitch: PitchArsenalRow) => formatRate(pitch.xwobaAllowed ?? null) }] : []),
+    { key: "whiff", header: "Whiff", numeric: true, cell: (pitch) => pct(pitch.whiffRate) },
+    { key: "csw", header: "CSW", numeric: true, cell: (pitch) => pct(pitch.cswRate) },
+    ...(full ? [{ key: "xwoba", header: "xwOBA", numeric: true, cell: (pitch: PitchArsenalRow) => rate(pitch.xwobaAllowed) }] : []),
   ];
 
   return (
@@ -59,14 +59,14 @@ export default function ArsenalTable({ arsenal, detail = "full" }: { arsenal: Pi
         <article className="rounded-lg border border-border bg-surface-raised/40 p-3">
           <div className="flex items-center justify-between gap-3">
             <PitchTypeChip code={pitch.pitchType} name={pitch.pitchName} showName />
-            <span className="font-mono text-sm font-semibold tabular-nums text-fg">{formatPct(pitch.usageRate)}</span>
+            <span className="font-mono text-sm font-semibold tabular-nums text-fg">{pct(pitch.usageRate)}</span>
           </div>
           <dl className="mt-3 grid grid-cols-4 gap-2 text-sm">
             {[
-              ["Velo", formatNum(pitch.avgVelocity)],
-              ["Spin", formatNum(pitch.avgSpinRate, 0)],
-              ["Whiff", formatPct(pitch.whiffRate)],
-              ["CSW", formatPct(pitch.cswRate)],
+              ["Velo", num(pitch.avgVelocity)],
+              ["Spin", num(pitch.avgSpinRate, 0)],
+              ["Whiff", pct(pitch.whiffRate)],
+              ["CSW", pct(pitch.cswRate)],
             ].map(([label, value]) => (
               <div key={label} className="min-w-0">
                 <dt className="text-[11px] uppercase tracking-wide text-fg-subtle">{label}</dt>

@@ -5,11 +5,9 @@ import DataTable, { type DataTableColumn } from "@/components/ui/DataTable";
 import PitchTypeChip from "@/components/ui/PitchTypeChip";
 import TeamChip from "@/components/ui/TeamChip";
 import type { PitcherProfile } from "@/lib/data/pitchers";
+import { mph, num, pct, rate } from "@/lib/format";
 import {
   explorerHref,
-  formatNum,
-  formatPct,
-  formatRate,
   type PitcherExplorerSearch,
   type PitcherSortKey,
   type SortDirection,
@@ -47,9 +45,9 @@ function MobilePitcherCard({ pitcher }: { pitcher: PitcherProfile }) {
       </div>
       <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-border pt-3">
         {[
-          ["FB Velo", pitcher.fastballVelocity === null ? "—" : `${formatNum(pitcher.fastballVelocity)}`],
-          ["Whiff", formatPct(pitcher.overallWhiffRate)],
-          ["xwOBA", formatRate(pitcher.overallXwobaAllowed)],
+          ["FB Velo", num(pitcher.fastballVelocity)],
+          ["Whiff", pct(pitcher.overallWhiffRate)],
+          ["xwOBA", rate(pitcher.overallXwobaAllowed)],
         ].map(([label, value]) => (
           <div key={label} className="min-w-0">
             <dt className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle">{label}</dt>
@@ -106,7 +104,7 @@ export default function PitcherTable({
       header: "Conf.",
       sortKey: "confidence",
       numeric: true,
-      cell: (pitcher) => formatPct(pitcher.archetypeProbability),
+      cell: (pitcher) => pct(pitcher.archetypeProbability),
     },
     {
       key: "pitch",
@@ -118,14 +116,14 @@ export default function PitcherTable({
       header: "FB Velo",
       sortKey: "velocity",
       numeric: true,
-      cell: (pitcher) => pitcher.fastballVelocity === null ? "—" : `${formatNum(pitcher.fastballVelocity)} mph`,
+      cell: (pitcher) => mph(pitcher.fastballVelocity),
     },
     {
       key: "whiff",
       header: "Whiff",
       sortKey: "whiff",
       numeric: true,
-      cell: (pitcher) => formatPct(pitcher.overallWhiffRate),
+      cell: (pitcher) => pct(pitcher.overallWhiffRate),
     },
     {
       key: "xwoba",
@@ -133,7 +131,7 @@ export default function PitcherTable({
       sortKey: "xwoba",
       numeric: true,
       defaultSortDirection: "asc",
-      cell: (pitcher) => formatRate(pitcher.overallXwobaAllowed),
+      cell: (pitcher) => rate(pitcher.overallXwobaAllowed),
     },
     {
       key: "pitches",

@@ -1,4 +1,4 @@
-import { pct, rate } from "@/components/matchups/format";
+import { pct, rate } from "@/lib/format";
 import type { MatchupBatterPerformance } from "@/lib/data/matchups";
 
 function bestBy(

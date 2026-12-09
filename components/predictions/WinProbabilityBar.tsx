@@ -1,6 +1,8 @@
 import { cn } from "@/lib/cn";
-import { formatPercent } from "@/lib/predictions";
+import { pct } from "@/lib/format";
 import { TeamDot } from "@/components/ui/TeamChip";
+
+const formatPercent = (value: number) => pct(value, 0);
 
 type WinProbabilityBarProps = {
   awayTeam: string;

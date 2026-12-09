@@ -6,10 +6,12 @@ import {
   accuracy,
   accuracyByVersion,
   formatGameDate,
-  formatPercent,
   gradedRows,
   type PredictionResultRow,
 } from "@/lib/predictions";
+import { pct } from "@/lib/format";
+
+const formatPercent = (value: number | null) => pct(value, 0);
 
 const SMALL_SAMPLE = 30;
 

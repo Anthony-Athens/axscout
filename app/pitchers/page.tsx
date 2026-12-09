@@ -1,17 +1,22 @@
 import PageHeader from "@/components/layout/PageHeader";
 import PitcherFilters from "@/components/pitchers/PitcherFilters";
+import PitcherPager from "@/components/pitchers/PitcherPager";
 import PitcherTable from "@/components/pitchers/PitcherTable";
 import PitcherToolNav from "@/components/pitchers/PitcherToolNav";
 import EmptyState from "@/components/ui/EmptyState";
 import SegmentedLinks from "@/components/ui/SegmentedLinks";
-import { getPitcherArchetypeRefreshStatus, listPitcherArchetypes, listPitchers } from "@/lib/data/pitchers";
+import {
+  PITCHER_PAGE_SIZE,
+  getPitcherArchetypeRefreshStatus,
+  getPitcherExplorerOptions,
+  listPitcherArchetypes,
+  listPitcherPage,
+} from "@/lib/data/pitchers";
 import { createPageMetadata } from "@/lib/metadata";
 import {
   activeFilterCount,
   explorerHref,
-  filterPitchers,
   parseSort,
-  sortPitchers,
   type PitcherExplorerSearch,
   type PitcherSortKey,
 } from "@/lib/pitcher-explorer";
@@ -32,26 +37,21 @@ const MOBILE_SORTS: { key: PitcherSortKey; label: string; direction: "asc" | "de
 
 export default async function PitchersPage({ searchParams }: { searchParams: Promise<PitcherExplorerSearch> }) {
   const filters = await searchParams;
-  const [pitcherResult, archetypeResult, refreshResult] = await Promise.all([
-    listPitchers(),
+  const [options, archetypeResult, refreshResult] = await Promise.all([
+    getPitcherExplorerOptions(),
     listPitcherArchetypes(),
     getPitcherArchetypeRefreshStatus(),
   ]);
+  const { teams, hasHandedness } = options;
+  const pitcherResult = await listPitcherPage(filters, hasHandedness);
+  const { rows: pitchers, matching, total, page, pageCount } = pitcherResult.data;
 
-  const seasons = [...new Set(pitcherResult.data.map((row) => row.season))].sort((a, b) => b - a);
-  const teams = [
-    ...new Map(
-      pitcherResult.data
-        .filter((row) => row.teamAbbreviation)
-        .map((row) => [row.teamAbbreviation, { abbreviation: row.teamAbbreviation!, name: row.teamName ?? row.teamAbbreviation! }])
-    ).values(),
-  ].sort((a, b) => a.name.localeCompare(b.name));
+  const seasons = [...new Set(archetypeResult.data.map((item) => item.season))].sort((a, b) => b - a);
   const archetypes = archetypeResult.data.map((item) => ({ id: item.archetypeId, name: item.name }));
-  const hasHandedness = pitcherResult.data.some((row) => row.throws !== null && row.throws.trim() !== "");
 
   const sort = parseSort(filters);
-  const pitchers = sortPitchers(filterPitchers(pitcherResult.data, filters, hasHandedness), sort.key, sort.direction);
   const unavailable = pitcherResult.error !== null;
+  const firstRow = (page - 1) * PITCHER_PAGE_SIZE + 1;
 
   return (
     <div className="min-w-0 space-y-6 sm:space-y-8">
@@ -80,8 +80,17 @@ export default async function PitchersPage({ searchParams }: { searchParams: Pro
           <div>
             <h2 id="explore-pitchers-heading" className="text-xl font-semibold text-fg">Explore Pitchers</h2>
             <p className="mt-1 text-sm text-fg-muted">
-              <span className="tabular-nums">{pitchers.length.toLocaleString()}</span> of{" "}
-              <span className="tabular-nums">{pitcherResult.data.length.toLocaleString()}</span> profiles · select a column header to sort.
+              {pitchers.length > 0 && pageCount > 1 && (
+                <>
+                  Showing{" "}
+                  <span className="tabular-nums">
+                    {firstRow.toLocaleString()}–{(firstRow + pitchers.length - 1).toLocaleString()}
+                  </span>{" "}
+                  of{" "}
+                </>
+              )}
+              <span className="tabular-nums">{matching.toLocaleString()}</span> matching ·{" "}
+              <span className="tabular-nums">{total.toLocaleString()}</span> profiles · select a column header to sort.
             </p>
           </div>
         </div>
@@ -108,7 +117,10 @@ export default async function PitchersPage({ searchParams }: { searchParams: Pro
         )}
 
         {pitchers.length ? (
-          <PitcherTable pitchers={pitchers} filters={filters} sort={sort} hasHandedness={hasHandedness} />
+          <>
+            <PitcherTable pitchers={pitchers} filters={filters} sort={sort} hasHandedness={hasHandedness} />
+            <PitcherPager filters={filters} page={page} pageCount={pageCount} />
+          </>
         ) : (
           <EmptyState
             title={unavailable ? "Pitcher archetype data is unavailable" : "No pitcher profiles match these filters"}

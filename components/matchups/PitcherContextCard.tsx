@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { mph, pct } from "@/components/matchups/format";
+import { mph, pct } from "@/lib/format";
 import PitchTypeChip from "@/components/ui/PitchTypeChip";
 import SectionCard from "@/components/ui/SectionCard";
 import type { MatchupPitcher } from "@/lib/data/matchups";

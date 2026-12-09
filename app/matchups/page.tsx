@@ -14,6 +14,7 @@ import {
   listMatchupPitchers,
   listMatchupTeams,
 } from "@/lib/data/matchups";
+import { getFavoriteTeamAbbreviations } from "@/lib/favorite-team";
 import { createPageMetadata } from "@/lib/metadata";
 
 export const metadata = createPageMetadata({
@@ -56,8 +57,18 @@ export default async function MatchupsPage({ searchParams }: { searchParams: Pro
 
   const pitcherTeams = getMatchupPitcherTeams(pitchers);
   const requestedPitcherTeam = first(query.pitcherTeam)?.trim().toUpperCase();
+  const requestedTeam = first(query.team)?.trim().toUpperCase();
+
+  // Signed-in users with favorites start on their first favorite's pitchers,
+  // facing their second favorite (if any) instead of PIT/Skenes vs CHC.
+  const favorites = requestedPitcherTeam || requestedTeam ? [] : await getFavoriteTeamAbbreviations();
+  const favoritePitcherTeam = favorites.find((abbreviation) =>
+    pitcherTeams.some((team) => team.teamAbbreviation === abbreviation)
+  );
+
   const selectedPitcherTeam =
     pitcherTeams.find((team) => team.teamAbbreviation === requestedPitcherTeam) ??
+    pitcherTeams.find((team) => team.teamAbbreviation === favoritePitcherTeam) ??
     pitcherTeams.find((team) => team.teamAbbreviation === DEFAULT_PITCHER_TEAM) ??
     pitcherTeams[0];
   const teamPitchers = selectedPitcherTeam
@@ -65,18 +76,25 @@ export default async function MatchupsPage({ searchParams }: { searchParams: Pro
     : pitchers;
 
   const requestedPitcherId = Number(first(query.pitcherId));
+  const byWorkload = [...teamPitchers].sort((a, b) => b.totalPitches - a.totalPitches);
   const selectedPitcher =
     teamPitchers.find((pitcher) => pitcher.mlbPlayerId === requestedPitcherId) ??
-    [...teamPitchers]
-      .sort((a, b) => b.totalPitches - a.totalPitches)
-      .find((pitcher) => normalizePitcherName(pitcher.playerName) === DEFAULT_PITCHER_NAME) ??
-    teamPitchers[0] ??
+    byWorkload.find((pitcher) => normalizePitcherName(pitcher.playerName) === DEFAULT_PITCHER_NAME) ??
+    byWorkload[0] ??
     pitchers[0];
 
-  const requestedTeam = first(query.team)?.trim().toUpperCase();
+  const pitchingAbbreviation = selectedPitcherTeam?.teamAbbreviation;
+  const favoriteOpponent = favorites.find(
+    (abbreviation) =>
+      abbreviation !== pitchingAbbreviation && teams.some((team) => team.teamAbbreviation === abbreviation)
+  );
   const selectedTeam =
     teams.find((team) => team.teamAbbreviation === requestedTeam) ??
-    teams.find((team) => team.teamAbbreviation === DEFAULT_OPPONENT || team.teamName.toLowerCase() === "chicago cubs") ??
+    teams.find((team) => team.teamAbbreviation === favoriteOpponent) ??
+    (pitchingAbbreviation === DEFAULT_OPPONENT
+      ? undefined
+      : teams.find((team) => team.teamAbbreviation === DEFAULT_OPPONENT || team.teamName.toLowerCase() === "chicago cubs")) ??
+    teams.find((team) => team.teamAbbreviation !== pitchingAbbreviation) ??
     teams[0];
 
   const contextResult =

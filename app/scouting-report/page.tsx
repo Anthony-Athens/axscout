@@ -20,6 +20,8 @@ import SectionCard from "@/components/ui/SectionCard";
 import StarterArchetypeMatchups from "@/components/StarterArchetypeMatchups";
 import { getStarterArchetypeMatchupForScoutingReport } from "@/lib/data/archetype-matchups";
 import { easternDate } from "@/lib/dates";
+import { getFavoriteTeamAbbreviations } from "@/lib/favorite-team";
+import { int, MISSING, mph, num, rate, rpm, signed, withUnit } from "@/lib/format";
 import { createPageMetadata } from "@/lib/metadata";
 import { createClient } from "@/lib/supabase/server";
 import type {
@@ -177,30 +179,6 @@ type InjuryRow = {
   expected_return: string | null;
 };
 
-function formatDecimal(value: number | null | undefined, digits = 2) {
-  return value === null || value === undefined ? "--" : value.toFixed(digits);
-}
-
-function formatBaseballRate(value: number | null | undefined) {
-  const formatted = formatDecimal(value, 3);
-  return formatted.startsWith("0.") ? formatted.slice(1) : formatted;
-}
-
-function formatInteger(value: number | null | undefined) {
-  return value === null || value === undefined
-    ? "--"
-    : Math.round(value).toString();
-}
-
-function formatDifferential(value: number | null | undefined, digits = 0) {
-  if (value === null || value === undefined) {
-    return "--";
-  }
-
-  const formatted = value.toFixed(digits);
-  return value > 0 ? `+${formatted}` : formatted;
-}
-
 function compareNullableNumber(
   valueA: number | null,
   valueB: number | null,
@@ -343,16 +321,6 @@ function latestRollingRows<T extends { window_end_date: string }>(rows: T[]): T[
     : rows.filter((row) => row.window_end_date === latestWindow);
 }
 
-function formatWithUnit(
-  value: number | null | undefined,
-  digits: number,
-  unit: string
-) {
-  return value === null || value === undefined
-    ? "--"
-    : `${formatDecimal(value, digits)} ${unit}`;
-}
-
 /**
  * One comparison row. `better` drives the advantage arrow; leave it out for
  * descriptive rows (velocity, spin) where higher isn't clearly better.
@@ -374,14 +342,13 @@ function compareRow(
   };
 }
 
-const rate3 = (value: number | null | undefined) => formatBaseballRate(value);
-const dec2 = (value: number | null | undefined) => formatDecimal(value);
-const dec3 = (value: number | null | undefined) => formatDecimal(value, 3);
-const int = (value: number | null | undefined) => formatInteger(value);
-const diff0 = (value: number | null | undefined) => formatDifferential(value);
-const diff2 = (value: number | null | undefined) => formatDifferential(value, 2);
-const velo = (value: number | null | undefined) => formatWithUnit(value, 1, "mph");
-const spin = (value: number | null | undefined) => formatWithUnit(value, 0, "rpm");
+const rate3 = (value: number | null | undefined) => rate(value);
+const dec2 = (value: number | null | undefined) => num(value, 2);
+const dec3 = (value: number | null | undefined) => num(value, 3);
+const diff0 = (value: number | null | undefined) => signed(value);
+const diff2 = (value: number | null | undefined) => signed(value, 2);
+const velo = mph;
+const spin = rpm;
 
 function seasonComparisonGroups(
   a: { season: SeasonMetrics | null; offense: SeasonOffense | null; pitching: SeasonPitching | null },
@@ -394,8 +361,8 @@ function seasonComparisonGroups(
         {
           // Win % carries the advantage; the record row is context only.
           ...compareRow("Record", null, null, dec3),
-          teamAValue: a.season ? `${a.season.wins}-${a.season.losses}` : "--",
-          teamBValue: b.season ? `${b.season.wins}-${b.season.losses}` : "--",
+          teamAValue: a.season ? `${a.season.wins}-${a.season.losses}` : MISSING,
+          teamBValue: b.season ? `${b.season.wins}-${b.season.losses}` : MISSING,
         },
         compareRow("Win %", a.season?.winning_percentage, b.season?.winning_percentage, dec3, "higher"),
         compareRow("Runs Scored", a.season?.runs_scored, b.season?.runs_scored, int, "higher"),
@@ -470,12 +437,22 @@ export default async function ScoutingReportPage({
   const query = await searchParams;
   const rawTeamA = Array.isArray(query.teamA) ? query.teamA[0] : query.teamA;
   const rawTeamB = Array.isArray(query.teamB) ? query.teamB[0] : query.teamB;
-  const requestedTeamA = rawTeamA?.trim().toUpperCase() ?? DEFAULT_TEAM_A;
-  const requestedTeamB = rawTeamB?.trim().toUpperCase() ?? DEFAULT_TEAM_B;
+  // With no teams in the URL, signed-in users start on their favorite teams.
+  const favorites =
+    rawTeamA || rawTeamB
+      ? []
+      : (await getFavoriteTeamAbbreviations()).filter((abbreviation) =>
+          teams.some((team) => team.abbreviation === abbreviation)
+        );
+  const requestedTeamA = rawTeamA?.trim().toUpperCase() ?? favorites[0] ?? DEFAULT_TEAM_A;
   const teamA =
     teams.find((team) => team.abbreviation === requestedTeamA) ??
     teams.find((team) => team.abbreviation === DEFAULT_TEAM_A) ??
     teams[0];
+  const defaultTeamB =
+    favorites.find((abbreviation) => abbreviation !== teamA?.abbreviation) ??
+    (teamA?.abbreviation === DEFAULT_TEAM_B ? DEFAULT_TEAM_A : DEFAULT_TEAM_B);
+  const requestedTeamB = rawTeamB?.trim().toUpperCase() ?? defaultTeamB;
   const teamB =
     teams.find((team) => team.abbreviation === requestedTeamB) ??
     teams.find((team) => team.abbreviation === DEFAULT_TEAM_B) ??
@@ -1031,15 +1008,9 @@ export default async function ScoutingReportPage({
       full_name: playerName(player.mlb_player_id),
       is_injured: injuredPlayerIds.has(player.mlb_player_id),
       metrics: [
-        { label: "OPS", value: formatDecimal(player.ops, 3) },
-        { label: "HR", value: player.home_runs ?? "--" },
-        {
-          label: "Avg EV",
-          value:
-            player.avg_exit_velocity === null
-              ? "--"
-              : `${formatDecimal(player.avg_exit_velocity)} mph`,
-        },
+        { label: "OPS", value: num(player.ops, 3) },
+        { label: "HR", value: player.home_runs ?? MISSING },
+        { label: "Avg EV", value: withUnit(player.avg_exit_velocity, 2, "mph") },
       ],
     }));
   const pitchingLeaders = (rows: PitchingPlayerRow[]): LeaderboardPlayer[] =>
@@ -1048,23 +1019,11 @@ export default async function ScoutingReportPage({
       full_name: playerName(player.mlb_player_id),
       is_injured: injuredPlayerIds.has(player.mlb_player_id),
       metrics: [
-        { label: "ERA", value: formatDecimal(player.era) },
-        { label: "WHIP", value: formatDecimal(player.whip) },
-        { label: "K", value: player.strikeouts ?? "--" },
-        {
-          label: "Avg Velo",
-          value:
-            player.avg_pitch_speed === null
-              ? "--"
-              : `${formatDecimal(player.avg_pitch_speed)} mph`,
-        },
-        {
-          label: "Avg Spin",
-          value:
-            player.avg_spin_rate === null
-              ? "--"
-              : `${formatDecimal(player.avg_spin_rate, 0)} rpm`,
-        },
+        { label: "ERA", value: num(player.era, 2) },
+        { label: "WHIP", value: num(player.whip, 2) },
+        { label: "K", value: player.strikeouts ?? MISSING },
+        { label: "Avg Velo", value: withUnit(player.avg_pitch_speed, 2, "mph") },
+        { label: "Avg Spin", value: rpm(player.avg_spin_rate) },
       ],
     }));
   const rollingOffenseLeaders = (
@@ -1075,17 +1034,11 @@ export default async function ScoutingReportPage({
       full_name: playerName(player.mlb_player_id),
       is_injured: injuredPlayerIds.has(player.mlb_player_id),
       metrics: [
-        { label: "OPS", value: formatBaseballRate(player.ops) },
-        { label: "AVG", value: formatBaseballRate(player.batting_average) },
-        { label: "HR", value: player.home_runs ?? "--" },
-        { label: "PA", value: player.plate_appearances ?? "--" },
-        {
-          label: "Avg EV",
-          value:
-            player.avg_exit_velocity === null
-              ? "--"
-              : `${formatDecimal(player.avg_exit_velocity, 1)} mph`,
-        },
+        { label: "OPS", value: rate(player.ops) },
+        { label: "AVG", value: rate(player.batting_average) },
+        { label: "HR", value: player.home_runs ?? MISSING },
+        { label: "PA", value: player.plate_appearances ?? MISSING },
+        { label: "Avg EV", value: mph(player.avg_exit_velocity) },
       ],
     }));
   const rollingPitchingLeaders = (
@@ -1096,12 +1049,12 @@ export default async function ScoutingReportPage({
       full_name: playerName(player.mlb_player_id),
       is_injured: injuredPlayerIds.has(player.mlb_player_id),
       metrics: [
-        { label: "ERA", value: formatDecimal(player.era) },
-        { label: "WHIP", value: formatDecimal(player.whip) },
-        { label: "K", value: player.strikeouts ?? "--" },
-        { label: "H", value: player.hits_allowed ?? "--" },
-        { label: "BB", value: player.walks ?? "--" },
-        { label: "HR", value: player.home_runs_allowed ?? "--" },
+        { label: "ERA", value: num(player.era, 2) },
+        { label: "WHIP", value: num(player.whip, 2) },
+        { label: "K", value: player.strikeouts ?? MISSING },
+        { label: "H", value: player.hits_allowed ?? MISSING },
+        { label: "BB", value: player.walks ?? MISSING },
+        { label: "HR", value: player.home_runs_allowed ?? MISSING },
       ],
     }));
   const reportOffensePlayers = (
@@ -1404,8 +1357,8 @@ export default async function ScoutingReportPage({
           rows={[
             {
               label: "W-L",
-              teamAValue: rollingA ? `${rollingA.wins}-${rollingA.losses}` : "--",
-              teamBValue: rollingB ? `${rollingB.wins}-${rollingB.losses}` : "--",
+              teamAValue: rollingA ? `${rollingA.wins}-${rollingA.losses}` : MISSING,
+              teamBValue: rollingB ? `${rollingB.wins}-${rollingB.losses}` : MISSING,
             },
             compareRow("Win %", rollingA?.winning_percentage, rollingB?.winning_percentage, dec3, "higher"),
             compareRow("RS/G", rollingA?.runs_scored_per_game, rollingB?.runs_scored_per_game, dec2, "higher"),

@@ -10,14 +10,16 @@ import MetricPanel from "@/components/trends/MetricPanel";
 import type { StatDelta } from "@/components/ui/Stat";
 import SectionCard from "@/components/ui/SectionCard";
 import TeamChip from "@/components/ui/TeamChip";
+import { getFavoriteTeamAbbreviations } from "@/lib/favorite-team";
+import { MISSING, num as formatNum, rate, signed, toNumber, type Numberish } from "@/lib/format";
 import { createPageMetadata } from "@/lib/metadata";
 import { createClient } from "@/lib/supabase/server";
 import {
   chartData,
+  hasWeeklyValues,
   leagueRank,
-  num,
-  signed,
   weeklyLeagueAverage,
+  weeklyRunsAllowedPerGame,
 } from "@/lib/trends";
 
 export const metadata = createPageMetadata({
@@ -87,10 +89,8 @@ type WeeklyPitching = {
   whip: number | null;
 };
 
-function fixed(value: number | null | undefined, digits: number, dropLeadingZero = false) {
-  if (value === null || value === undefined) return "--";
-  const text = value.toFixed(digits);
-  return dropLeadingZero ? text.replace(/^(-?)0\./, "$1.") : text;
+function fixed(value: Numberish, digits: number, dropLeadingZero = false) {
+  return dropLeadingZero ? rate(value, digits) : formatNum(value, digits);
 }
 
 function latestSeason<T extends { season: number }>(rows: T[]) {
@@ -99,8 +99,8 @@ function latestSeason<T extends { season: number }>(rows: T[]) {
 }
 
 function perGame(total: number | null | undefined, games: number | null | undefined) {
-  const t = num(total);
-  const g = num(games);
+  const t = toNumber(total);
+  const g = toNumber(games);
   return t === null || !g ? null : t / g;
 }
 
@@ -112,8 +112,8 @@ function formDelta(
   higherIsBetter = true,
   dropLeadingZero = false
 ): StatDelta | undefined {
-  const r = num(recent);
-  const s = num(season);
+  const r = toNumber(recent);
+  const s = toNumber(season);
   if (r === null || s === null) return undefined;
   const diff = r - s;
   const label = signed(diff, digits);
@@ -138,7 +138,9 @@ export default async function TeamTrendsPage({
   const teams = (teamsData ?? []) as TeamFilterOption[];
   const query = await searchParams;
   const requestedTeam = Array.isArray(query.team) ? query.team[0] : query.team;
-  const normalizedTeam = requestedTeam?.trim().toUpperCase() ?? DEFAULT_TEAM;
+  // No team in the URL: start on the signed-in user's first favorite team.
+  const favorites = requestedTeam ? [] : await getFavoriteTeamAbbreviations();
+  const normalizedTeam = requestedTeam?.trim().toUpperCase() ?? favorites[0] ?? DEFAULT_TEAM;
   const selectedTeam =
     teams.find((team) => team.abbreviation === normalizedTeam) ??
     teams.find((team) => team.abbreviation === DEFAULT_TEAM) ??
@@ -218,7 +220,7 @@ export default async function TeamTrendsPage({
   // League averages for the same weeks shown in the charts.
   const offenseWeeks = offense.map((row) => row.week_start_date);
   const pitchingWeeks = pitching.map((row) => row.week_start_date);
-  const [leagueOffenseResult, leaguePitchingResult] = await Promise.all([
+  const [leagueOffenseResult, leaguePitchingResult, pitchingGamesResult] = await Promise.all([
     offenseWeeks.length
       ? supabase
           .from("agg_team_offense_weekly")
@@ -233,35 +235,59 @@ export default async function TeamTrendsPage({
           .in("week_start_date", pitchingWeeks)
           .limit(1000)
       : Promise.resolve({ data: [] }),
+    // Per-game runs allowed, for a weekly fallback while weekly ERA isn't loaded.
+    pitchingWeeks.length
+      ? supabase
+          .from("agg_team_daily")
+          .select("game_date, games_played, runs_allowed")
+          .eq("team_abbreviation", selectedAbbreviation)
+          .gte("game_date", pitchingWeeks[0])
+          .order("game_date", { ascending: true })
+          .limit(200)
+      : Promise.resolve({ data: [] }),
   ]);
   const leagueOffense = (leagueOffenseResult.data ?? []) as WeeklyOffense[];
   const leaguePitching = (leaguePitchingResult.data ?? []) as WeeklyPitching[];
   const offenseLeague = (key: keyof WeeklyOffense) => weeklyLeagueAverage(leagueOffense, key);
   const pitchingLeague = (key: keyof WeeklyPitching) => weeklyLeagueAverage(leaguePitching, key);
 
+  // Weekly ERA and WHIP aren't populated by the weekly pipeline yet. Show
+  // runs allowed per game (from game results) in ERA's place, and leave WHIP
+  // out until it has data, instead of showing "Coming soon" tiles.
+  const eraChart = chartData(pitching, "era", pitchingLeague("era"));
+  const whipChart = chartData(pitching, "whip", pitchingLeague("whip"));
+  const hasWeeklyEra = hasWeeklyValues(eraChart);
+  const hasWeeklyWhip = hasWeeklyValues(whipChart);
+  const runsAllowedChart = hasWeeklyEra
+    ? []
+    : weeklyRunsAllowedPerGame(
+        pitchingWeeks,
+        (pitchingGamesResult.data ?? []) as { game_date: string; games_played: number | null; runs_allowed: number | null }[]
+      );
+
   // League pools for ranks.
   const pool = {
-    winPct: seasonRows.map((row) => num(row.winning_percentage)),
-    diff: seasonRows.map((row) => num(row.run_differential)),
+    winPct: seasonRows.map((row) => toNumber(row.winning_percentage)),
+    diff: seasonRows.map((row) => toNumber(row.run_differential)),
     rsPerGame: seasonRows.map((row) => perGame(row.runs_scored, row.games_played)),
     raPerGame: seasonRows.map((row) => perGame(row.runs_allowed, row.games_played)),
-    ops: offenseRows.map((row) => num(row.ops)),
-    avg: offenseRows.map((row) => num(row.batting_average)),
-    hr: offenseRows.map((row) => num(row.home_runs)),
-    ev: offenseRows.map((row) => num(row.avg_exit_velocity)),
-    era: pitchingRows.map((row) => num(row.era)),
-    whip: pitchingRows.map((row) => num(row.whip)),
-    k: pitchingRows.map((row) => num(row.strikeouts)),
-    velo: pitchingRows.map((row) => num(row.avg_pitch_speed)),
-    spin: pitchingRows.map((row) => num(row.avg_spin_rate)),
+    ops: offenseRows.map((row) => toNumber(row.ops)),
+    avg: offenseRows.map((row) => toNumber(row.batting_average)),
+    hr: offenseRows.map((row) => toNumber(row.home_runs)),
+    ev: offenseRows.map((row) => toNumber(row.avg_exit_velocity)),
+    era: pitchingRows.map((row) => toNumber(row.era)),
+    whip: pitchingRows.map((row) => toNumber(row.whip)),
+    k: pitchingRows.map((row) => toNumber(row.strikeouts)),
+    velo: pitchingRows.map((row) => toNumber(row.avg_pitch_speed)),
+    spin: pitchingRows.map((row) => toNumber(row.avg_spin_rate)),
   };
 
-  const seasonWinPct = num(season?.winning_percentage);
+  const seasonWinPct = toNumber(season?.winning_percentage);
   const seasonRsPerGame = perGame(season?.runs_scored, season?.games_played);
   const seasonRaPerGame = perGame(season?.runs_allowed, season?.games_played);
   const seasonDiffPerGame = perGame(season?.run_differential, season?.games_played);
-  const ops = num(offenseSeason?.ops);
-  const era = num(pitchingSeason?.era);
+  const ops = toNumber(offenseSeason?.ops);
+  const era = toNumber(pitchingSeason?.era);
 
   return (
     <div>
@@ -289,29 +315,43 @@ export default async function TeamTrendsPage({
             tone="neutral"
             lead={{
               label: "Season record",
-              value: season ? `${season.wins}-${season.losses}` : "--",
+              value: season ? `${season.wins}-${season.losses}` : MISSING,
               rank: leagueRank(pool.winPct, seasonWinPct),
               helperText: `Win % ${fixed(seasonWinPct, 3, true)}`,
             }}
             metrics={[
               {
                 label: "Run differential",
-                value: season ? signed(season.run_differential) : "--",
-                rank: leagueRank(pool.diff, num(season?.run_differential)),
+                value: season ? (
+                  <span
+                    className={
+                      season.run_differential > 0
+                        ? "text-positive"
+                        : season.run_differential < 0
+                          ? "text-negative"
+                          : undefined
+                    }
+                  >
+                    {signed(season.run_differential)}
+                  </span>
+                ) : (
+                  MISSING
+                ),
+                rank: leagueRank(pool.diff, toNumber(season?.run_differential)),
               },
               {
                 label: "Last 14",
-                value: rolling ? `${rolling.wins}-${rolling.losses}` : "--",
+                value: rolling ? `${rolling.wins}-${rolling.losses}` : MISSING,
                 delta: formDelta(rolling?.winning_percentage, seasonWinPct, 3, true, true),
               },
               {
                 label: "Diff / game",
-                value: seasonDiffPerGame === null ? "--" : signed(seasonDiffPerGame, 2),
+                value: seasonDiffPerGame === null ? MISSING : signed(seasonDiffPerGame, 2),
                 delta: formDelta(rolling?.run_differential_per_game, seasonDiffPerGame, 2),
               },
               {
                 label: "Runs scored / allowed",
-                value: season ? `${season.runs_scored} / ${season.runs_allowed}` : "--",
+                value: season ? `${season.runs_scored} / ${season.runs_allowed}` : MISSING,
               },
             ]}
           />
@@ -327,13 +367,13 @@ export default async function TeamTrendsPage({
             metrics={[
               {
                 label: "Batting avg",
-                value: fixed(num(offenseSeason?.batting_average), 3, true),
-                rank: leagueRank(pool.avg, num(offenseSeason?.batting_average)),
+                value: fixed(toNumber(offenseSeason?.batting_average), 3, true),
+                rank: leagueRank(pool.avg, toNumber(offenseSeason?.batting_average)),
               },
               {
                 label: "Home runs",
-                value: offenseSeason?.home_runs ?? "--",
-                rank: leagueRank(pool.hr, num(offenseSeason?.home_runs)),
+                value: offenseSeason?.home_runs ?? MISSING,
+                rank: leagueRank(pool.hr, toNumber(offenseSeason?.home_runs)),
               },
               {
                 label: "Runs / game",
@@ -343,9 +383,9 @@ export default async function TeamTrendsPage({
               },
               {
                 label: "Exit velocity",
-                value: fixed(num(offenseSeason?.avg_exit_velocity), 1),
+                value: fixed(toNumber(offenseSeason?.avg_exit_velocity), 1),
                 unit: "mph",
-                rank: leagueRank(pool.ev, num(offenseSeason?.avg_exit_velocity)),
+                rank: leagueRank(pool.ev, toNumber(offenseSeason?.avg_exit_velocity)),
               },
             ]}
           />
@@ -361,13 +401,13 @@ export default async function TeamTrendsPage({
             metrics={[
               {
                 label: "WHIP",
-                value: fixed(num(pitchingSeason?.whip), 2),
-                rank: leagueRank(pool.whip, num(pitchingSeason?.whip), false),
+                value: fixed(toNumber(pitchingSeason?.whip), 2),
+                rank: leagueRank(pool.whip, toNumber(pitchingSeason?.whip), false),
               },
               {
                 label: "Strikeouts",
-                value: pitchingSeason?.strikeouts ?? "--",
-                rank: leagueRank(pool.k, num(pitchingSeason?.strikeouts)),
+                value: pitchingSeason?.strikeouts ?? MISSING,
+                rank: leagueRank(pool.k, toNumber(pitchingSeason?.strikeouts)),
               },
               {
                 label: "Runs allowed / game",
@@ -377,15 +417,15 @@ export default async function TeamTrendsPage({
               },
               {
                 label: "Pitch speed",
-                value: fixed(num(pitchingSeason?.avg_pitch_speed), 1),
+                value: fixed(toNumber(pitchingSeason?.avg_pitch_speed), 1),
                 unit: "mph",
-                rank: leagueRank(pool.velo, num(pitchingSeason?.avg_pitch_speed)),
+                rank: leagueRank(pool.velo, toNumber(pitchingSeason?.avg_pitch_speed)),
               },
               {
                 label: "Spin rate",
-                value: fixed(num(pitchingSeason?.avg_spin_rate), 0),
+                value: fixed(toNumber(pitchingSeason?.avg_spin_rate), 0),
                 unit: "rpm",
-                rank: leagueRank(pool.spin, num(pitchingSeason?.avg_spin_rate)),
+                rank: leagueRank(pool.spin, toNumber(pitchingSeason?.avg_spin_rate)),
               },
             ]}
           />
@@ -446,20 +486,19 @@ export default async function TeamTrendsPage({
           </p>
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
-          <WeeklyMetricChart
-            title="ERA"
-            series="pitching"
-            data={chartData(pitching, "era", pitchingLeague("era"))}
-            higherIsBetter={false}
-            emptyLabel="Coming soon"
-          />
-          <WeeklyMetricChart
-            title="WHIP"
-            series="pitching"
-            data={chartData(pitching, "whip", pitchingLeague("whip"))}
-            higherIsBetter={false}
-            emptyLabel="Coming soon"
-          />
+          {hasWeeklyEra ? (
+            <WeeklyMetricChart title="ERA" series="pitching" data={eraChart} higherIsBetter={false} />
+          ) : (
+            <WeeklyMetricChart
+              title="Runs Allowed / Game"
+              series="pitching"
+              data={runsAllowedChart}
+              higherIsBetter={false}
+            />
+          )}
+          {hasWeeklyWhip && (
+            <WeeklyMetricChart title="WHIP" series="pitching" data={whipChart} higherIsBetter={false} />
+          )}
           <WeeklyMetricChart
             title="Strikeouts"
             series="pitching"

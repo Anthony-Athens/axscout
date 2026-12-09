@@ -1,4 +1,8 @@
+import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { createClient } from "@/lib/supabase/server";
+
+/** Per-IP cap on contact submissions (honeypot hits count too). */
+const RATE_LIMIT = { limit: 5, windowSeconds: 60 * 60 } as const;
 
 const INQUIRY_TYPES = new Set([
   "Bug report",
@@ -66,6 +70,19 @@ async function sendEmail(apiKey: string, payload: Record<string, unknown>) {
 }
 
 export async function POST(request: Request) {
+  const limit = await rateLimit({
+    prefix: "contact",
+    identifier: clientIp(request),
+    limit: RATE_LIMIT.limit,
+    windowSeconds: RATE_LIMIT.windowSeconds,
+  });
+  if (!limit.allowed) {
+    return Response.json(
+      { error: "Too many messages from this connection. Please try again later." },
+      { status: 429, headers: { "Retry-After": String(limit.retryAfter) } }
+    );
+  }
+
   let payload: ContactPayload;
 
   try {
@@ -167,7 +184,9 @@ export async function POST(request: Request) {
       from: fromEmail,
       to: [toEmail],
       reply_to: email,
-      subject: `[AXScout Contact] ${inquiryType} from ${name.replace(/[\r\n]+/g, " ")}`,
+      // Only the inquiry type goes in the subject; it is checked against a fixed list,
+      // so submitter-typed text never reaches a header.
+      subject: `[AXScout Contact] ${inquiryType}`,
       text: `${textDetails}\n\nMessage:\n${message}`,
       html: `<h2>New AXScout inquiry</h2><table>${htmlDetails}</table><h3>Message</h3><p>${escapeHtml(message).replace(/\n/g, "<br />")}</p>`,
     });
@@ -180,19 +199,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const confirmation = await sendEmail(apiKey, {
-      from: fromEmail,
-      to: [email],
-      reply_to: toEmail,
-      subject: "Thanks for contacting AXScout",
-      text: "Thanks for reaching out. Your message was received, and I'll review it soon.",
-      html: "<p>Thanks for reaching out. Your message was received, and I'll review it soon.</p>",
-    });
-
-    if (!confirmation.ok) {
-      console.warn(`Resend confirmation delivery failed with status ${confirmation.status}.`);
-    }
-
+    // No confirmation email to the submitter: the address is unverified, so
+    // sending to it would let anyone use this form to email strangers.
     return Response.json({
       success: true,
       message: "Thanks - your message was sent. I'll review it soon.",

@@ -1,11 +1,10 @@
 import Badge from "@/components/ui/Badge";
 import DataTable, { type DataTableColumn } from "@/components/ui/DataTable";
 import TeamChip from "@/components/ui/TeamChip";
+import { MISSING, moneyline, pct, signed } from "@/lib/format";
 import {
   confidenceTone,
   formatFirstPitch,
-  formatPercent,
-  formatPrice,
   modelEdge,
   winProbabilities,
   type GameContext,
@@ -42,7 +41,7 @@ const columns: DataTableColumn<Item>[] = [
     key: "lean",
     header: "Lean",
     className: "font-semibold text-highlight",
-    cell: ({ prediction }) => prediction.axscout_lean ?? "--",
+    cell: ({ prediction }) => prediction.axscout_lean ?? MISSING,
   },
   {
     key: "win",
@@ -51,8 +50,9 @@ const columns: DataTableColumn<Item>[] = [
     className: "font-semibold text-fg",
     cell: ({ prediction }) => {
       const probabilities = winProbabilities(prediction);
-      return formatPercent(
-        prediction.predicted_winner === prediction.home_team ? probabilities.home : probabilities.away
+      return pct(
+        prediction.predicted_winner === prediction.home_team ? probabilities.home : probabilities.away,
+        0
       );
     },
   },
@@ -63,7 +63,7 @@ const columns: DataTableColumn<Item>[] = [
       prediction.confidence ? (
         <Badge tone={confidenceTone(prediction.confidence)}>{prediction.confidence}</Badge>
       ) : (
-        "--"
+        MISSING
       ),
   },
   {
@@ -71,7 +71,7 @@ const columns: DataTableColumn<Item>[] = [
     header: "Market",
     className: "whitespace-nowrap text-xs tabular-nums",
     cell: ({ prediction }) =>
-      `${prediction.away_team} ${formatPrice(prediction.market_away_moneyline)} / ${prediction.home_team} ${formatPrice(prediction.market_home_moneyline)}`,
+      `${prediction.away_team} ${moneyline(prediction.market_away_moneyline)} / ${prediction.home_team} ${moneyline(prediction.market_home_moneyline)}`,
   },
   {
     key: "edge",
@@ -79,7 +79,7 @@ const columns: DataTableColumn<Item>[] = [
     numeric: true,
     cell: ({ prediction }) => {
       const edge = modelEdge(prediction);
-      return edge === null ? "--" : `${edge > 0 ? "+" : ""}${(edge * 100).toFixed(1)}`;
+      return signed(edge === null ? null : edge * 100, 1);
     },
   },
 ];

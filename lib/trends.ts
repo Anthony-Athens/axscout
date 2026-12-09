@@ -1,26 +1,5 @@
 import type { WeeklyMetricPoint } from "@/components/charts/WeeklyMetricChart";
-
-/** Coerce a Supabase numeric (number or numeric string) to a finite number. */
-export function num(value: unknown): number | null {
-  if (value === null || value === undefined || value === "") return null;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
-export function ordinal(n: number) {
-  const mod100 = n % 100;
-  if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
-  switch (n % 10) {
-    case 1:
-      return `${n}st`;
-    case 2:
-      return `${n}nd`;
-    case 3:
-      return `${n}rd`;
-    default:
-      return `${n}th`;
-  }
-}
+import { ordinal, toNumber } from "@/lib/format";
 
 /**
  * League rank (1 = best) of `value` among `values`. Ties share a rank.
@@ -42,7 +21,7 @@ export function leagueRank(
 export function weeklyLeagueAverage<T extends { week_start_date: string }>(rows: T[], key: keyof T) {
   const sums = new Map<string, { total: number; count: number }>();
   for (const row of rows) {
-    const value = num(row[key]);
+    const value = toNumber(row[key] as number | string | null);
     if (value === null) continue;
     const entry = sums.get(row.week_start_date) ?? { total: 0, count: 0 };
     entry.total += value;
@@ -59,12 +38,35 @@ export function chartData<T extends { week_start_date: string }>(
 ): WeeklyMetricPoint[] {
   return rows.map((row) => ({
     week_start_date: row.week_start_date,
-    value: num(row[key]),
+    value: toNumber(row[key] as number | string | null),
     league: league ? (league.get(row.week_start_date) ?? null) : null,
   }));
 }
 
-export function signed(value: number, digits = 0) {
-  const text = Math.abs(value).toFixed(digits);
-  return value > 0 ? `+${text}` : value < 0 ? `-${text}` : text;
+/** True when at least one week has a value for the metric. */
+export function hasWeeklyValues(points: WeeklyMetricPoint[]) {
+  return points.some((point) => point.value !== null);
+}
+
+type DailyRuns = { game_date: string; games_played: number | null; runs_allowed: number | null };
+
+/**
+ * Runs allowed per game for each week, built from per-game rows. Used when the
+ * weekly pitching table has no ERA yet. Weeks run 7 days from week_start_date.
+ */
+export function weeklyRunsAllowedPerGame(weeks: string[], games: DailyRuns[]): WeeklyMetricPoint[] {
+  return weeks.map((week) => {
+    const start = new Date(`${week}T00:00:00Z`);
+    const end = new Date(start);
+    end.setUTCDate(end.getUTCDate() + 7);
+    const endDate = end.toISOString().slice(0, 10);
+    let runs = 0;
+    let played = 0;
+    for (const game of games) {
+      if (game.game_date < week || game.game_date >= endDate || game.runs_allowed === null) continue;
+      runs += game.runs_allowed;
+      played += game.games_played ?? 1;
+    }
+    return { week_start_date: week, value: played ? runs / played : null, league: null };
+  });
 }
