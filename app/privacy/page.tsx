@@ -1,4 +1,4 @@
-import PageHeader from "@/components/layout/PageHeader";
+import CenteredPage from "@/components/layout/CenteredPage";
 import SectionCard from "@/components/ui/SectionCard";
 import { createPageMetadata } from "@/lib/metadata";
 
@@ -11,12 +11,13 @@ export const metadata = createPageMetadata({
 
 export default function PrivacyPage() {
   return (
-    <div className="space-y-6">
-      <PageHeader
-        label="Legal"
-        title="Privacy"
-        description="A plain-language overview of the information AXScout uses to operate the public beta."
-      />
+    <CenteredPage
+      size="prose"
+      bare
+      label="Legal"
+      title="Privacy"
+      description="A plain-language overview of the information AXScout uses to operate the public beta."
+    >
       <SectionCard title="Information you provide">
         <p className="text-sm leading-7 text-fg-muted">
           When you create an account, AXScout may process your name, email address, username, profile details, and saved favorite teams. Contact form submissions include the name, email, subject, and message you choose to provide.
@@ -32,6 +33,6 @@ export default function PrivacyPage() {
           AXScout does not currently offer paid plans. Stripe may be used in the future to process payments; payment card details would be handled by Stripe rather than stored directly by AXScout. Contact AXScout to ask about your account information or request an update or deletion, subject to legal and operational requirements.
         </p>
       </SectionCard>
-    </div>
+    </CenteredPage>
   );
 }

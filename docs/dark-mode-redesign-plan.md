@@ -1,7 +1,8 @@
 # Dark Mode & Visual Cleanup — Sprint Plan
 
-Status: approved 2026-12-09. **Sprints 1–4 complete** (see the progress log at
-the end of this doc). Six one-week
+Status: approved 2026-12-09. **Sprints 1–6 code complete**; the phone/desktop
+screenshots and the Lighthouse run are still outstanding (see the progress log
+at the end of this doc). Six one-week
 sprints. Scope is look and feel only;
 data, queries, and prediction logic are out of scope unless a visual change needs
 a field that already exists.
@@ -37,7 +38,7 @@ a field that already exists.
 | `border-strong` | `#33415A` | Inputs, focused dividers |
 | `fg` | `#E7ECF3` | Primary text |
 | `fg-muted` | `#A3AEBF` | Secondary text, descriptions |
-| `fg-subtle` | `#7A8699` | Captions, axis labels only (≈4.8:1, keep ≥ 12px) |
+| `fg-subtle` | `#8290A3` | Captions, axis labels, table heads (≥4.8:1 on every surface; was `#7A8699`, 4.3:1 on `surface-raised`) |
 | `accent` | `#5B9DFF` | Links, active nav, focus ring, primary chart series |
 | `accent-strong` | `#2F6FEB` | Primary button fill (white text ≈4.5:1) |
 | `highlight` | `#FFB547` | "AXScout Lean" / edge callouts — the one warm brand color |
@@ -445,6 +446,144 @@ Follow-ups and not yet verified:
 - `components/TodaysGamesTable.tsx` keeps its file name but now renders
   chips, not a table. `DashboardGrid` and `StatCard` are no longer used by
   these pages but remain for other routes.
+
+### Sprint 5 — done 2026-12-09
+
+- **Pitch-type colors:**
+  - `PITCH_TYPE_COLORS` / `pitchTypeColor()` / `pitchTypeName()` in
+    `lib/chart-theme.ts`. Fastballs are warm, breaking balls cool, and
+    off-speed pitches green/teal. A code or name always sits next to the color.
+  - `components/ui/PitchTypeChip.tsx` provides `PitchTypeChip`,
+    `PitchTypeDot`, and `PitchMixBar` (a stacked usage "fingerprint").
+  - The same colors are used in the profile charts (bars, movement points, and
+    a new chip legend), arsenal tables, profile header, explorer table,
+    archetype cards, archetype detail, and matchups.
+- **`DataTable` sortable headers:**
+  - A column takes a `sortKey`; the table takes `sort` and `sortHref`.
+  - Headers are links, so sorting stays server-side and the URL can be shared.
+  - Headers set `aria-sort` and show a ▲/▼ indicator.
+  - Missing values always sort last.
+- **Pitcher explorer** (`app/pitchers/page.tsx`, now split into
+  `components/pitchers/*` and `lib/pitcher-explorer.ts`):
+  - On desktop: a search box plus one filter row.
+  - On phones: a **Filters** bottom sheet (Escape closes it) with an
+    active-filter count.
+  - Column-header sorting replaces the Sort select. Old `?sort=` links still
+    work, and a new `?dir=` sets the direction.
+  - Phones get a card layout (name, team chip, archetype badge, velo, whiff,
+    xwOBA) with Name / Velo / Whiff / xwOBA sort shortcuts.
+  - The tool cards sit two per row on phones. The archetype explainer is now a
+    collapsible section.
+- **Pitcher profile:**
+  - `PitcherProfileHeader` is a header band with the name, team chip,
+    handedness, archetype badge link, arsenal chips with usage %, and a
+    six-stat strip.
+  - The arsenal table uses `DataTable` (`ArsenalTable`), with cards on phones.
+- **Archetype library:**
+  - Cards show an **arsenal fingerprint**: the share of member pitchers by
+    primary pitch type. This is derived from existing profile fields, not
+    pitch-level usage.
+  - Features are shown as badges, and the whole card is clickable.
+  - The detail page shows the same fingerprint, plus pitch chips on member
+    links.
+- **Matchups** (`app/matchups/page.tsx`, now split into
+  `components/matchups/*`):
+  - `MatchupHero` gives a "Skenes vs CHC" headline with chips, an archetype
+    link, and the lineup's OPS / xwOBA / K% / PA.
+  - `SampleBadge` uses warning / accent / positive tones.
+  - `PitcherContextCard`, `TeamVsArchetypeCard`, and `MatchupIndicators` are
+    separate components.
+  - Batters use `DataTable` (`BatterTable`), with cards below `lg`.
+- **Scouting report:**
+  - `MetricComparison` now has a center **advantage** column: ◀/▶ arrows in
+    `accent` point to the better team, the trailing value is muted, and each
+    header shows the number of rows that team leads. Screen readers hear
+    "Advantage PIT".
+  - Every row says whether higher or lower is better (ERA, WHIP, and RA/G are
+    lower-is-better). Velocity and spin rows are descriptive and get no arrow.
+  - Season Comparison is now three side-by-side groups (Results, Offense,
+    Pitching) instead of two stacked team cards.
+  - Team headers use team chips and stick under the navbar.
+  - Export actions use the `Button` primitive: a primary Generate button and
+    a secondary Copy group.
+
+### Sprint 6 — code done 2026-12-09
+
+- **Homepage** (`app/page.tsx`):
+  - A dark hero with the Ax mark, glow, and a large faint watermark.
+  - A model-accuracy stat, streamed in with `Suspense`.
+  - A live **Today's top leans** section: three `PredictionCard`s from the
+    next slate, ranked by confidence, then edge vs. the market, then
+    probability. It shows skeleton cards while loading and an empty state when
+    there are no leans.
+  - Six linked feature tiles with icons and a "Built on" data strip.
+  - The stale *Coming Soon* and *Beta features* lists are gone.
+- **Shared prediction data** (`lib/data/predictions.ts`):
+  `getUpcomingPredictionItems`, `pickTopLeans`, and `getModelAccuracy` are now
+  used by the homepage, predictions page, and dashboard.
+- **Blog:**
+  - Cards with a cover gradient fade (or an Ax placeholder), tag `Badge`s, and
+    a whole-card link.
+  - Articles use a 70-character measure, a full-bleed cover that fades into
+    the title, and tag badges.
+  - Code blocks get a language header strip; inline code is amber with a ring.
+- **Centered layouts** (`components/layout/CenteredPage.tsx`):
+  - Login and signup have cross-links.
+  - Profile and contact are centered; contact folds its reasons into the card.
+  - The legal pages use a 70-character prose column.
+- **States:**
+  - `components/ui/Skeleton.tsx` provides `Skeleton`, `SkeletonText`,
+    `SkeletonCard`, `SkeletonTable`, `SkeletonHeader`, and `SkeletonPage`
+    (`role="status"`).
+  - There's a root `app/loading.tsx`, so no route is without a loading state,
+    plus page-shaped `loading.tsx` files for the dashboard, predictions, team
+    and player trends, matchups, scouting report, pitchers, and blog.
+  - `components/ui/ErrorState.tsx` is used by the root `app/error.tsx`
+    (`unstable_retry`), `app/pitchers/error.tsx`, and a new
+    `app/global-error.tsx`.
+  - `EmptyState` now takes an `icon` and an optional primary `action`, using
+    the new `components/ui/Icon.tsx` (13 line icons).
+- **Motion:** base 150ms color/opacity transitions on links, buttons, and
+  summaries (in `@layer base`, so utilities still override them). Skeletons
+  pulse with opacity only. Reduced motion is respected through the existing
+  global rule.
+- **Accessibility:**
+  - A default accent `:focus-visible` outline on every focusable element.
+  - `aria-sort` on sortable headers.
+  - The filter sheet has dialog semantics and Escape handling.
+  - The advantage arrows have screen-reader text.
+  - Pitch chips include the full pitch name in screen-reader text.
+  - Contrast re-check (WCAG relative luminance, by hand):
+
+    | Pair | Ratio |
+    | --- | --- |
+    | `fg-subtle` on `surface-raised` (new value) | ≈4.9:1 |
+    | `fg-muted` on `surface-raised` | ≈7.0:1 |
+    | `accent` on `surface-raised` | ≈5.8:1 |
+    | `accent` badge on its 10% tint | ≈5.6:1 |
+    | `negative` badge on its 10% tint | ≈5.3:1 |
+    | White on `accent-strong` | ≈4.6:1 |
+
+    Warning, positive, and highlight are all brighter than accent, so they
+    pass as well.
+- **Social:**
+  - `app/opengraph-image.tsx` and `app/twitter-image.tsx` render a dark
+    1200×630 card (`lib/og-image.tsx`).
+  - `createPageMetadata` points every page at it explicitly, because a page's
+    `openGraph` replaces its parent's.
+  - Blog posts with a cover keep their own image.
+  - `theme-color` was already set in the root viewport.
+
+Not yet done (needs a machine that can run a browser):
+
+- **Screenshots** at 390×844 and 1440×900 for every touched page, and a
+  **Lighthouse** accessibility run (target 95+) on home, dashboard, and
+  predictions. The agent environment could build but not start a server.
+- Input borders (`border-strong` on `surface`, ≈1.7:1) are below the 3:1
+  non-text contrast guideline. Inputs are still identifiable by their raised
+  fill and labels, but consider a lighter border if an audit flags it.
+- The pitcher explorer renders both cards and table rows for up to ~1,000
+  profiles. If it feels heavy on phones, add pagination.
 
 ## Later (not scheduled)
 

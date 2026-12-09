@@ -8,7 +8,7 @@ export const chartTheme = {
   surface: "#121925",
   surfaceRaised: "#1a2332",
   grid: "#243044",
-  axis: "#7a8699",
+  axis: "#8290a3",
   text: "#e7ecf3",
   textMuted: "#a3aebf",
   accent: "#5b9dff",
@@ -69,3 +69,70 @@ export const tooltipCursor = { stroke: chartTheme.axis, strokeDasharray: "4 4" }
 
 /** Map from a dot size to an invisible hit area that is comfortable to tap. */
 export const TOUCH_TARGET_RADIUS = 14;
+
+/**
+ * One color per Statcast pitch type, used everywhere a pitch appears (profile
+ * charts, arsenal tables, archetype fingerprints, matchups). Families share a
+ * hue range so the arsenal reads at a glance: fastballs warm (red → amber),
+ * breaking balls cool (blue → violet), off-speed green/teal. Always render the
+ * pitch code or name next to the color; never rely on color alone.
+ */
+export const PITCH_TYPE_COLORS: Record<string, string> = {
+  // Fastballs
+  FF: "#f87171",
+  FA: "#fca5a5",
+  SI: "#fb923c",
+  FC: "#fbbf24",
+  // Breaking balls
+  SL: "#5b9dff",
+  ST: "#22d3ee",
+  SV: "#818cf8",
+  CU: "#a78bfa",
+  KC: "#c084fc",
+  CS: "#d8b4fe",
+  // Off-speed
+  CH: "#34d399",
+  FS: "#2dd4bf",
+  FO: "#86efac",
+  SC: "#a3e635",
+  // Novelty
+  KN: "#f472b6",
+  EP: "#f9a8d4",
+};
+
+export const PITCH_TYPE_FALLBACK_COLOR = "#94a3b8";
+
+export const PITCH_TYPE_NAMES: Record<string, string> = {
+  FF: "Four-Seam",
+  FA: "Fastball",
+  SI: "Sinker",
+  FC: "Cutter",
+  SL: "Slider",
+  ST: "Sweeper",
+  SV: "Slurve",
+  CU: "Curveball",
+  KC: "Knuckle Curve",
+  CS: "Slow Curve",
+  CH: "Changeup",
+  FS: "Splitter",
+  FO: "Forkball",
+  SC: "Screwball",
+  KN: "Knuckleball",
+  EP: "Eephus",
+};
+
+/** Display order for pitch families (fastballs first). */
+export const PITCH_TYPE_ORDER = Object.keys(PITCH_TYPE_COLORS);
+
+function normalizePitchType(code: string | null | undefined) {
+  return (code ?? "").trim().toUpperCase();
+}
+
+export function pitchTypeColor(code: string | null | undefined) {
+  return PITCH_TYPE_COLORS[normalizePitchType(code)] ?? PITCH_TYPE_FALLBACK_COLOR;
+}
+
+export function pitchTypeName(code: string | null | undefined, fallback?: string | null) {
+  const normalized = normalizePitchType(code);
+  return PITCH_TYPE_NAMES[normalized] ?? fallback ?? (normalized || "Unknown");
+}

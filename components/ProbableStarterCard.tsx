@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import InjuredBadge from "@/components/InjuredBadge";
+import TeamChip from "@/components/ui/TeamChip";
 
 export type ProbableStarter = {
   mlbGamePk: number;
@@ -49,9 +50,7 @@ export default function ProbableStarterCard({
             {teamName}
           </h3>
         </div>
-        <span className="text-sm font-semibold text-fg-subtle">
-          {abbreviation}
-        </span>
+        <TeamChip abbreviation={abbreviation} size="sm" className="shrink-0" />
       </div>
 
       {starters.length > 0 ? (

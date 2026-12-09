@@ -1,15 +1,18 @@
-import Link from "next/link";
-
 import MatchupControls from "@/components/MatchupControls";
+import BatterTable from "@/components/matchups/BatterTable";
+import MatchupHero from "@/components/matchups/MatchupHero";
+import MatchupIndicators from "@/components/matchups/MatchupIndicators";
+import PitcherContextCard from "@/components/matchups/PitcherContextCard";
+import TeamVsArchetypeCard from "@/components/matchups/TeamVsArchetypeCard";
 import PageHeader from "@/components/layout/PageHeader";
+import ArsenalTable from "@/components/pitchers/ArsenalTable";
 import EmptyState from "@/components/ui/EmptyState";
 import SectionCard from "@/components/ui/SectionCard";
 import {
-  getPitcherMatchupContext,
   getMatchupPitcherTeams,
+  getPitcherMatchupContext,
   listMatchupPitchers,
   listMatchupTeams,
-  type MatchupBatterPerformance,
 } from "@/lib/data/matchups";
 import { createPageMetadata } from "@/lib/metadata";
 
@@ -21,10 +24,12 @@ export const metadata = createPageMetadata({
 
 type Search = { pitcherTeam?: string | string[]; pitcherId?: string | string[]; team?: string | string[]; season?: string | string[] };
 
-const first = (value: string | string[] | undefined) => Array.isArray(value) ? value[0] : value;
-const pct = (value: number | null) => value === null ? "—" : `${(value * 100).toFixed(1)}%`;
-const num = (value: number | null, digits = 1) => value === null ? "—" : value.toFixed(digits);
-const sampleClass = { low: "bg-warning/10 text-warning ring-1 ring-inset ring-warning/30", medium: "bg-accent/10 text-accent ring-1 ring-inset ring-accent/30", high: "bg-positive/10 text-positive ring-1 ring-inset ring-positive/30" };
+const DEFAULT_PITCHER_TEAM = "PIT";
+const DEFAULT_PITCHER_NAME = "paul skenes";
+const DEFAULT_OPPONENT = "CHC";
+
+const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
+
 const normalizePitcherName = (name: string) => {
   const normalized = name.trim().toLowerCase().replace(/\s+/g, " ");
   if (!normalized.includes(",")) return normalized;
@@ -32,109 +37,156 @@ const normalizePitcherName = (name: string) => {
   return `${given} ${last}`.trim();
 };
 
-function bestBy(rows: MatchupBatterPerformance[], value: (row: MatchupBatterPerformance) => number | null, direction: "highest" | "lowest" = "highest") {
-  return rows.filter((row) => value(row) !== null).sort((a, b) => {
-    const aValue = value(a) ?? 0;
-    const bValue = value(b) ?? 0;
-    return direction === "highest" ? bValue - aValue : aValue - bValue;
-  })[0];
-}
-
 export default async function MatchupsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const query = await searchParams;
   const [pitcherResult, teamResult] = await Promise.all([listMatchupPitchers(), listMatchupTeams()]);
-  const commonSeasons = [...new Set(pitcherResult.data.map((pitcher) => pitcher.season).filter((season) => teamResult.data.some((team) => team.season === season)))].sort((a, b) => b - a);
+
+  // Resolve the selection: requested value → sensible default → first available.
+  const commonSeasons = [
+    ...new Set(
+      pitcherResult.data
+        .map((pitcher) => pitcher.season)
+        .filter((season) => teamResult.data.some((team) => team.season === season))
+    ),
+  ].sort((a, b) => b - a);
   const requestedSeason = Number(first(query.season));
   const selectedSeason = commonSeasons.includes(requestedSeason) ? requestedSeason : commonSeasons[0];
   const pitchers = pitcherResult.data.filter((pitcher) => pitcher.season === selectedSeason);
   const teams = teamResult.data.filter((team) => team.season === selectedSeason);
+
   const pitcherTeams = getMatchupPitcherTeams(pitchers);
   const requestedPitcherTeam = first(query.pitcherTeam)?.trim().toUpperCase();
-  const selectedPitcherTeam = pitcherTeams.find((team) => team.teamAbbreviation === requestedPitcherTeam)
-    ?? pitcherTeams.find((team) => team.teamAbbreviation === "PIT")
-    ?? pitcherTeams[0];
-  const teamPitchers = selectedPitcherTeam ? pitchers.filter((pitcher) => pitcher.teamAbbreviation === selectedPitcherTeam.teamAbbreviation) : pitchers;
+  const selectedPitcherTeam =
+    pitcherTeams.find((team) => team.teamAbbreviation === requestedPitcherTeam) ??
+    pitcherTeams.find((team) => team.teamAbbreviation === DEFAULT_PITCHER_TEAM) ??
+    pitcherTeams[0];
+  const teamPitchers = selectedPitcherTeam
+    ? pitchers.filter((pitcher) => pitcher.teamAbbreviation === selectedPitcherTeam.teamAbbreviation)
+    : pitchers;
+
   const requestedPitcherId = Number(first(query.pitcherId));
-  const selectedPitcher = teamPitchers.find((pitcher) => pitcher.mlbPlayerId === requestedPitcherId)
-    ?? [...teamPitchers].sort((a, b) => b.totalPitches - a.totalPitches).find((pitcher) => normalizePitcherName(pitcher.playerName) === "paul skenes")
-    ?? teamPitchers[0]
-    ?? pitchers[0];
+  const selectedPitcher =
+    teamPitchers.find((pitcher) => pitcher.mlbPlayerId === requestedPitcherId) ??
+    [...teamPitchers]
+      .sort((a, b) => b.totalPitches - a.totalPitches)
+      .find((pitcher) => normalizePitcherName(pitcher.playerName) === DEFAULT_PITCHER_NAME) ??
+    teamPitchers[0] ??
+    pitchers[0];
+
   const requestedTeam = first(query.team)?.trim().toUpperCase();
-  const selectedTeam = teams.find((team) => team.teamAbbreviation === requestedTeam)
-    ?? teams.find((team) => team.teamAbbreviation === "CHC" || team.teamName.toLowerCase() === "chicago cubs")
-    ?? teams[0];
-  const contextResult = selectedPitcher && selectedTeam && selectedSeason
-    ? await getPitcherMatchupContext(selectedPitcher.mlbPlayerId, selectedTeam.teamAbbreviation, selectedSeason)
-    : null;
+  const selectedTeam =
+    teams.find((team) => team.teamAbbreviation === requestedTeam) ??
+    teams.find((team) => team.teamAbbreviation === DEFAULT_OPPONENT || team.teamName.toLowerCase() === "chicago cubs") ??
+    teams[0];
+
+  const contextResult =
+    selectedPitcher && selectedTeam && selectedSeason
+      ? await getPitcherMatchupContext(selectedPitcher.mlbPlayerId, selectedTeam.teamAbbreviation, selectedSeason)
+      : null;
   const context = contextResult?.data;
   const loadError = pitcherResult.error ?? teamResult.error ?? contextResult?.error;
+  const hasSelection = Boolean(pitchers.length && teams.length && selectedPitcher && selectedTeam && selectedSeason);
 
-  const bestOps = context ? bestBy(context.batters, (row) => row.ops) : undefined;
-  const highestXwoba = context ? bestBy(context.batters, (row) => row.xwoba) : undefined;
-  const lowestStrikeout = context ? bestBy(context.batters, (row) => row.strikeoutRate, "lowest") : undefined;
-  const mostPa = context ? bestBy(context.batters, (row) => row.plateAppearances) : undefined;
-  const signals = [
-    bestOps ? { label: "Best OPS", name: bestOps.fullName, metric: `${num(bestOps.ops, 3)} OPS`, sample: `${bestOps.plateAppearances} PA` } : null,
-    highestXwoba ? { label: "Highest xwOBA", name: highestXwoba.fullName, metric: num(highestXwoba.xwoba, 3), sample: `${highestXwoba.plateAppearances} PA` } : null,
-    lowestStrikeout ? { label: "Lowest K Rate", name: lowestStrikeout.fullName, metric: pct(lowestStrikeout.strikeoutRate), sample: `${lowestStrikeout.plateAppearances} PA` } : null,
-    mostPa ? { label: "Most PA", name: mostPa.fullName, metric: `${mostPa.plateAppearances} PA`, sample: "Largest available sample" } : null,
-  ].filter((signal): signal is { label: string; name: string; metric: string; sample: string } => signal !== null);
+  return (
+    <div className="min-w-0 space-y-5 sm:space-y-8">
+      <PageHeader
+        responsive
+        label="Matchups"
+        title="Archetype Matchups"
+        description="Evaluate how an opposing lineup has performed against pitchers with similar arsenal and pitch-profile characteristics."
+      />
 
-  return <div className="min-w-0 space-y-5 sm:space-y-8">
-    <PageHeader responsive label="Matchups" title="Archetype Matchups" description="Evaluate how an opposing lineup has performed against pitchers with similar arsenal and pitch-profile characteristics." />
+      {hasSelection ? (
+        <MatchupControls
+          key={`${selectedSeason}-${selectedPitcherTeam?.teamAbbreviation ?? "all"}-${selectedPitcher!.mlbPlayerId}-${selectedTeam!.teamAbbreviation}`}
+          pitchers={pitcherResult.data}
+          opponentTeams={teamResult.data}
+          seasons={commonSeasons}
+          initialPitcherTeam={selectedPitcherTeam?.teamAbbreviation ?? ""}
+          initialPitcherId={selectedPitcher!.mlbPlayerId}
+          initialOpponentTeam={selectedTeam!.teamAbbreviation}
+          initialSeason={selectedSeason!}
+        />
+      ) : (
+        <EmptyState
+          responsive
+          icon="target"
+          title="Archetype matchup data is not available yet"
+          description="Run the archetype matchup pipeline to populate this view."
+          action={{ label: "Browse pitchers", href: "/pitchers" }}
+        />
+      )}
 
-    <aside className="rounded-xl border border-accent/30 bg-accent/10 p-4 text-xs leading-5 text-fg-muted sm:text-sm sm:leading-6">This view summarizes performance against pitchers in the selected pitcher’s archetype. It does not guarantee performance against the individual pitcher.</aside>
+      {context?.pitcher && selectedTeam && selectedSeason ? (
+        <>
+          <MatchupHero
+            pitcher={context.pitcher}
+            team={selectedTeam}
+            performance={context.teamPerformance}
+            season={selectedSeason}
+          />
 
-    {pitchers.length && teams.length && selectedPitcher && selectedTeam && selectedSeason ? <MatchupControls key={`${selectedSeason}-${selectedPitcherTeam?.teamAbbreviation ?? "all"}-${selectedPitcher.mlbPlayerId}-${selectedTeam.teamAbbreviation}`} pitchers={pitcherResult.data} opponentTeams={teamResult.data} seasons={commonSeasons} initialPitcherTeam={selectedPitcherTeam?.teamAbbreviation ?? ""} initialPitcherId={selectedPitcher.mlbPlayerId} initialOpponentTeam={selectedTeam.teamAbbreviation} initialSeason={selectedSeason} /> : <EmptyState responsive title="Archetype matchup data is not available yet" description="Run the archetype matchup pipeline to populate this view." />}
+          <p className="rounded-lg border border-accent/30 bg-accent/10 px-3 py-2 text-xs leading-5 text-fg-muted sm:text-sm">
+            Results are against pitchers in the selected pitcher’s archetype, not against the individual pitcher.
+          </p>
 
+          <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] xl:gap-6">
+            {/* Phones read top-down in `order`; desktop splits into two columns. */}
+            <div className="contents xl:block xl:space-y-6">
+              <div className="order-1 min-w-0">
+                <PitcherContextCard pitcher={context.pitcher} season={selectedSeason} />
+              </div>
+              <div className="order-4 min-w-0">
+                <SectionCard responsive title="Arsenal" description="Aggregated pitch characteristics for the selected profile window.">
+                  {context.arsenal.length ? (
+                    <ArsenalTable arsenal={context.arsenal} detail="compact" />
+                  ) : (
+                    <EmptyState responsive title="Pitch arsenal is unavailable" description="Run the pitcher archetype pipeline to populate arsenal rows." />
+                  )}
+                </SectionCard>
+              </div>
+            </div>
 
-    {context?.pitcher && selectedTeam ? <section aria-label="Selected matchup" className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-surface p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wide text-accent">Selected Matchup</p><p className="mt-1 break-words text-lg font-bold text-fg sm:text-xl">{context.pitcher.playerName} vs {selectedTeam.teamAbbreviation}</p></div>
-      <p className="break-words text-sm text-fg-muted sm:max-w-md sm:text-right">{context.pitcher.primaryArchetypeName} · {selectedSeason}</p>
-    </section> : null}
+            <div className="contents xl:block xl:space-y-6">
+              <div className="order-2 min-w-0">
+                <TeamVsArchetypeCard
+                  performance={context.teamPerformance}
+                  teamName={selectedTeam.teamName}
+                  archetypeName={context.pitcher.primaryArchetypeName}
+                />
+              </div>
+              <div className="order-3 min-w-0">
+                <MatchupIndicators batters={context.batters} />
+              </div>
+              <div className="order-5 min-w-0">
+                <SectionCard
+                  responsive
+                  title="Selected Team Batters"
+                  description="Sorted by OPS. Results are descriptive and depend on the available sample."
+                >
+                  {context.batters.length ? (
+                    <BatterTable batters={context.batters} />
+                  ) : (
+                    <EmptyState
+                      responsive
+                      icon="users"
+                      title="No batter rows meet the available sample"
+                      description="Archetype matchup data is not available yet. Run the archetype matchup pipeline to populate this view."
+                    />
+                  )}
+                </SectionCard>
+              </div>
+            </div>
+          </div>
+        </>
+      ) : null}
 
-    {context?.pitcher ? <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] xl:gap-6">
-      <div className="contents xl:block xl:space-y-6">
-        <div className="order-1 min-w-0">
-          <SectionCard responsive title="Pitcher Context" description={`${context.pitcher.playerName}’s latest eligible ${selectedSeason} archetype profile.`}>
-            <div className="flex min-w-0 flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="break-words text-xl font-bold text-fg sm:text-2xl">{context.pitcher.playerName}</p><p className="mt-1 text-sm text-fg-subtle">{context.pitcher.throws ? `Throws ${context.pitcher.throws}` : "Throwing hand unavailable"}</p></div>{context.pitcher.primaryArchetypeSlug ? <Link href={`/pitchers/archetypes/${context.pitcher.primaryArchetypeSlug}`} className="shrink-0 rounded-sm text-sm font-semibold text-accent hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">View archetype</Link> : null}</div>
-            <dl className="mt-4 grid grid-cols-2 gap-2 sm:mt-5 sm:gap-3">
-              {[["Primary Archetype", context.pitcher.primaryArchetypeName], ["Confidence", pct(context.pitcher.archetypeConfidence)], ["Primary Pitch", context.pitcher.primaryPitchType ?? "Unavailable"], ["Fastball Velo", context.pitcher.fastballVelocity === null ? "—" : `${num(context.pitcher.fastballVelocity)} mph`], ["Total Pitches", context.pitcher.totalPitches.toLocaleString()], ["Model", context.pitcher.modelVersion], ["Features", context.pitcher.featureVersion]].map(([label, value]) => <div key={label} className="min-w-0 rounded-lg bg-surface-raised p-2.5 sm:p-3"><dt className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle sm:text-xs">{label}</dt><dd className="mt-1 break-words text-sm font-semibold tabular-nums text-fg sm:text-base">{value}</dd></div>)}
-            </dl>
-          </SectionCard>
-        </div>
-
-        <div className="order-4 min-w-0">
-          <SectionCard responsive title="Arsenal" description="Aggregated pitch characteristics for the selected profile window.">
-            {context.arsenal.length ? <>
-              <div className="space-y-3 sm:hidden">{context.arsenal.map((pitch) => <article key={pitch.pitchType} className="rounded-lg border border-border p-3"><div className="flex items-center justify-between gap-3"><p className="min-w-0 truncate font-semibold text-fg">{pitch.pitchName ?? pitch.pitchType}</p><span className="shrink-0 text-xs text-fg-subtle">{pitch.pitchType}</span></div><dl className="mt-3 grid grid-cols-3 gap-2 text-sm">{[["Usage", pct(pitch.usageRate)], ["Velo", pitch.avgVelocity === null ? "—" : `${num(pitch.avgVelocity)} mph`], ["Spin", pitch.avgSpinRate === null ? "—" : `${num(pitch.avgSpinRate, 0)} rpm`], ["Whiff", pct(pitch.whiffRate)], ["CSW", pct(pitch.cswRate)]].map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-[11px] uppercase tracking-wide text-fg-subtle">{label}</dt><dd className="mt-0.5 truncate font-semibold tabular-nums text-fg">{value}</dd></div>)}</dl></article>)}</div>
-              <div className="hidden overflow-x-auto sm:block"><table className="w-full text-left text-sm"><thead className="border-b border-border bg-surface-raised text-fg-muted"><tr>{["Pitch Type", "Usage", "Velocity", "Spin", "Whiff Rate", "CSW Rate"].map((heading) => <th key={heading} className="px-3 py-3 font-semibold">{heading}</th>)}</tr></thead><tbody className="divide-y divide-border">{context.arsenal.map((pitch) => <tr key={pitch.pitchType}><td className="px-3 py-3 font-semibold">{pitch.pitchName ?? pitch.pitchType}<span className="ml-1 text-xs font-normal text-fg-subtle">{pitch.pitchType}</span></td><td className="px-3 py-3 tabular-nums">{pct(pitch.usageRate)}</td><td className="px-3 py-3 tabular-nums">{pitch.avgVelocity === null ? "—" : `${num(pitch.avgVelocity)} mph`}</td><td className="px-3 py-3 tabular-nums">{pitch.avgSpinRate === null ? "—" : `${num(pitch.avgSpinRate, 0)} rpm`}</td><td className="px-3 py-3 tabular-nums">{pct(pitch.whiffRate)}</td><td className="px-3 py-3 tabular-nums">{pct(pitch.cswRate)}</td></tr>)}</tbody></table></div>
-            </> : <EmptyState responsive title="Pitch arsenal is unavailable" description="Run the pitcher archetype pipeline to populate arsenal rows." />}
-          </SectionCard>
-        </div>
-      </div>
-
-      <div className="contents xl:block xl:space-y-6">
-        <div className="order-2 min-w-0">
-          <SectionCard responsive title="Team vs This Archetype" description={`${selectedTeam?.teamName ?? "The selected team"} against all modeled pitchers in ${context.pitcher.primaryArchetypeName}.`}>
-            {context.teamPerformance ? <><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="break-words text-xl font-bold text-fg sm:text-2xl">{context.teamPerformance.teamName}</p><p className="mt-1 text-sm text-fg-subtle">{context.teamPerformance.teamAbbreviation}</p></div><span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${sampleClass[context.teamPerformance.sampleQuality]}`}>{context.teamPerformance.sampleQuality} sample</span></div><dl className="mt-4 grid grid-cols-2 gap-2 sm:mt-5 sm:grid-cols-3 sm:gap-3">{[["PA", context.teamPerformance.plateAppearances.toString()], ["OPS", num(context.teamPerformance.ops, 3)], ["xwOBA", num(context.teamPerformance.xwoba, 3)], ["K%", pct(context.teamPerformance.strikeoutRate)], ["BB%", pct(context.teamPerformance.walkRate)], ["Hard-hit", pct(context.teamPerformance.hardHitRate)]].map(([label, value]) => <div key={label} className="rounded-lg bg-surface-raised p-2.5 sm:p-3"><dt className="text-[11px] font-semibold uppercase tracking-wide text-fg-subtle sm:text-xs">{label}</dt><dd className="mt-1 text-lg font-bold tabular-nums text-fg sm:text-xl">{value}</dd></div>)}</dl></> : <EmptyState responsive title="No team data for this archetype" description="Archetype matchup data is not available yet. Run the archetype matchup pipeline to populate this view." />}
-          </SectionCard>
-        </div>
-
-        {signals.length ? <section className="order-3 min-w-0" aria-labelledby="signals-heading"><h2 id="signals-heading" className="text-lg font-semibold text-fg sm:text-xl">Matchup Indicators</h2><p className="mt-1 text-sm text-fg-muted">Descriptive leaders within the available sample.</p><div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-2">{signals.map((signal) => <article key={signal.label} className="min-w-0 rounded-xl border border-border bg-surface p-3 shadow-sm"><p className="text-[11px] font-semibold uppercase tracking-wide text-accent sm:text-xs">{signal.label}</p><p className="mt-1 truncate text-sm font-semibold text-fg">{signal.name}</p><div className="mt-2 flex items-baseline justify-between gap-2"><p className="font-bold tabular-nums text-fg">{signal.metric}</p><p className="text-xs text-fg-subtle">{signal.sample}</p></div></article>)}</div></section> : null}
-
-        <div className="order-5 min-w-0">
-          <SectionCard responsive title="Selected Team Batters" description="Sorted by OPS descending. Results are descriptive and depend on the available sample.">
-            {context.batters.length ? <>
-              <div className="space-y-3 lg:hidden">{context.batters.map((batter) => <article key={batter.mlbBatterId} className="rounded-lg border border-border p-3"><div className="flex items-start justify-between gap-3"><p className="min-w-0 break-words font-semibold text-fg">{batter.fullName}</p><span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize ${sampleClass[batter.sampleQuality]}`}>{batter.sampleQuality}</span></div><dl className="mt-3 grid grid-cols-3 gap-x-2 gap-y-3">{[["OPS", num(batter.ops, 3)], ["xwOBA", num(batter.xwoba, 3)], ["PA", batter.plateAppearances.toString()], ["HR", batter.homeRuns.toString()], ["K%", pct(batter.strikeoutRate)], ["BB%", pct(batter.walkRate)], ["Avg EV", batter.avgExitVelocity === null ? "—" : `${num(batter.avgExitVelocity)} mph`], ["Hard-hit", pct(batter.hardHitRate)]].map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-[11px] uppercase tracking-wide text-fg-subtle">{label}</dt><dd className="mt-0.5 truncate text-sm font-semibold tabular-nums text-fg">{value}</dd></div>)}</dl></article>)}</div>
-              <div className="hidden overflow-x-auto lg:block"><table className="min-w-[920px] text-left text-sm"><thead className="border-b border-border bg-surface-raised text-fg-muted"><tr>{["Batter", "PA", "OPS", "xwOBA", "HR", "K%", "BB%", "Avg EV", "Hard-hit", "Sample"].map((heading) => <th key={heading} className="px-3 py-3 font-semibold">{heading}</th>)}</tr></thead><tbody className="divide-y divide-border">{context.batters.map((batter) => <tr key={batter.mlbBatterId}><td className="px-3 py-3 font-semibold text-fg">{batter.fullName}</td><td className="px-3 py-3 tabular-nums">{batter.plateAppearances}</td><td className="px-3 py-3 font-semibold tabular-nums">{num(batter.ops, 3)}</td><td className="px-3 py-3 tabular-nums">{num(batter.xwoba, 3)}</td><td className="px-3 py-3 tabular-nums">{batter.homeRuns}</td><td className="px-3 py-3 tabular-nums">{pct(batter.strikeoutRate)}</td><td className="px-3 py-3 tabular-nums">{pct(batter.walkRate)}</td><td className="px-3 py-3 tabular-nums">{batter.avgExitVelocity === null ? "—" : `${num(batter.avgExitVelocity)} mph`}</td><td className="px-3 py-3 tabular-nums">{pct(batter.hardHitRate)}</td><td className="px-3 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${sampleClass[batter.sampleQuality]}`}>{batter.sampleQuality}</span></td></tr>)}</tbody></table></div>
-            </> : <EmptyState responsive title="No batter rows meet the available sample" description="Archetype matchup data is not available yet. Run the archetype matchup pipeline to populate this view." />}
-          </SectionCard>
-        </div>
-      </div>
-    </div> : null}
-
-    {context?.dataFreshness ? <p className="text-xs text-fg-subtle">Latest matchup data through {context.dataFreshness}.</p> : null}
-    {loadError ? <p className="rounded-lg border border-negative/30 bg-negative/10 p-4 text-sm text-negative">Matchup data could not be loaded: {loadError}</p> : null}
-  </div>;
+      {context?.dataFreshness ? <p className="text-xs text-fg-subtle">Latest matchup data through {context.dataFreshness}.</p> : null}
+      {loadError ? (
+        <p role="alert" className="rounded-lg border border-negative/30 bg-negative/10 p-4 text-sm text-negative">
+          Matchup data could not be loaded: {loadError}
+        </p>
+      ) : null}
+    </div>
+  );
 }

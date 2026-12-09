@@ -9,9 +9,8 @@ import ProbableStarterCard, {
 import {
   MetricComparison,
   PlayerLeaderboard,
-  TeamSnapshotCard,
+  type ComparisonRow,
   type LeaderboardPlayer,
-  type SnapshotSection,
 } from "@/components/ScoutingComparison";
 import ScoutingReportFilters, {
   type ScoutingTeamOption,
@@ -346,76 +345,84 @@ function latestRollingRows<T extends { window_end_date: string }>(rows: T[]): T[
     : rows.filter((row) => row.window_end_date === latestWindow);
 }
 
-function seasonSnapshotSections(
-  season: SeasonMetrics | null,
-  offense: SeasonOffense | null,
-  pitching: SeasonPitching | null
-): SnapshotSection[] {
+function formatWithUnit(
+  value: number | null | undefined,
+  digits: number,
+  unit: string
+) {
+  return value === null || value === undefined
+    ? "--"
+    : `${formatDecimal(value, digits)} ${unit}`;
+}
+
+/**
+ * One comparison row. `better` drives the advantage arrow; leave it out for
+ * descriptive rows (velocity, spin) where higher isn't clearly better.
+ */
+function compareRow(
+  label: string,
+  a: number | null | undefined,
+  b: number | null | undefined,
+  format: (value: number | null | undefined) => string,
+  better?: "higher" | "lower"
+): ComparisonRow {
+  return {
+    label,
+    teamAValue: format(a),
+    teamBValue: format(b),
+    teamANumber: a ?? null,
+    teamBNumber: b ?? null,
+    better,
+  };
+}
+
+const rate3 = (value: number | null | undefined) => formatBaseballRate(value);
+const dec2 = (value: number | null | undefined) => formatDecimal(value);
+const dec3 = (value: number | null | undefined) => formatDecimal(value, 3);
+const int = (value: number | null | undefined) => formatInteger(value);
+const diff0 = (value: number | null | undefined) => formatDifferential(value);
+const diff2 = (value: number | null | undefined) => formatDifferential(value, 2);
+const velo = (value: number | null | undefined) => formatWithUnit(value, 1, "mph");
+const spin = (value: number | null | undefined) => formatWithUnit(value, 0, "rpm");
+
+function seasonComparisonGroups(
+  a: { season: SeasonMetrics | null; offense: SeasonOffense | null; pitching: SeasonPitching | null },
+  b: { season: SeasonMetrics | null; offense: SeasonOffense | null; pitching: SeasonPitching | null }
+): { title: string; rows: ComparisonRow[] }[] {
   return [
     {
-      title: "Season Results",
+      title: "Results",
       rows: [
         {
-          label: "Record",
-          value: season ? `${season.wins}-${season.losses}` : "--",
+          // Win % carries the advantage; the record row is context only.
+          ...compareRow("Record", null, null, dec3),
+          teamAValue: a.season ? `${a.season.wins}-${a.season.losses}` : "--",
+          teamBValue: b.season ? `${b.season.wins}-${b.season.losses}` : "--",
         },
-        {
-          label: "Win %",
-          value: formatDecimal(season?.winning_percentage, 3),
-        },
-        { label: "Runs Scored", value: formatInteger(season?.runs_scored) },
-        { label: "Runs Allowed", value: formatInteger(season?.runs_allowed) },
-        {
-          label: "Run Differential",
-          value: formatDifferential(season?.run_differential),
-        },
+        compareRow("Win %", a.season?.winning_percentage, b.season?.winning_percentage, dec3, "higher"),
+        compareRow("Runs Scored", a.season?.runs_scored, b.season?.runs_scored, int, "higher"),
+        compareRow("Runs Allowed", a.season?.runs_allowed, b.season?.runs_allowed, int, "lower"),
+        compareRow("Run Diff", a.season?.run_differential, b.season?.run_differential, diff0, "higher"),
       ],
     },
     {
-      title: "Season Offense",
+      title: "Offense",
       rows: [
-        {
-          label: "BA",
-          value: formatBaseballRate(offense?.batting_average),
-        },
-        { label: "OPS", value: formatBaseballRate(offense?.ops) },
-        { label: "Home Runs", value: formatInteger(offense?.home_runs) },
-        { label: "Runs", value: formatInteger(offense?.runs) },
-        {
-          label: "Avg Exit Velocity",
-          value:
-            offense?.avg_exit_velocity == null
-              ? "--"
-              : `${formatDecimal(offense.avg_exit_velocity, 1)} mph`,
-        },
+        compareRow("BA", a.offense?.batting_average, b.offense?.batting_average, rate3, "higher"),
+        compareRow("OPS", a.offense?.ops, b.offense?.ops, rate3, "higher"),
+        compareRow("Home Runs", a.offense?.home_runs, b.offense?.home_runs, int, "higher"),
+        compareRow("Runs", a.offense?.runs, b.offense?.runs, int, "higher"),
+        compareRow("Avg EV", a.offense?.avg_exit_velocity, b.offense?.avg_exit_velocity, velo, "higher"),
       ],
     },
     {
-      title: "Season Pitching",
+      title: "Pitching",
       rows: [
-        { label: "Strikeouts", value: formatInteger(pitching?.strikeouts) },
-        {
-          label: "ERA",
-          value: formatDecimal(pitching?.era),
-        },
-        {
-          label: "WHIP",
-          value: formatDecimal(pitching?.whip),
-        },
-        {
-          label: "Avg Pitch Speed",
-          value:
-            pitching?.avg_pitch_speed == null
-              ? "--"
-              : `${formatDecimal(pitching.avg_pitch_speed, 1)} mph`,
-        },
-        {
-          label: "Avg Spin Rate",
-          value:
-            pitching?.avg_spin_rate == null
-              ? "--"
-              : `${formatDecimal(pitching.avg_spin_rate, 0)} rpm`,
-        },
+        compareRow("ERA", a.pitching?.era, b.pitching?.era, dec2, "lower"),
+        compareRow("WHIP", a.pitching?.whip, b.pitching?.whip, dec2, "lower"),
+        compareRow("Strikeouts", a.pitching?.strikeouts, b.pitching?.strikeouts, int, "higher"),
+        compareRow("Pitch Speed", a.pitching?.avg_pitch_speed, b.pitching?.avg_pitch_speed, velo),
+        compareRow("Spin Rate", a.pitching?.avg_spin_rate, b.pitching?.avg_spin_rate, spin),
       ],
     },
   ];
@@ -1327,30 +1334,26 @@ export default async function ScoutingReportPage({
             Season Comparison
           </h2>
           <p className="mt-1 text-sm text-fg-muted">
-            Season-to-date results, offense, and pitching metrics.
+            Season-to-date results, offense, and pitching.{" "}
+            <span className="text-fg-subtle">
+              <span aria-hidden="true" className="font-bold text-accent">◀ ▶</span> point to
+              the team with the edge; the number beside each team is rows led.
+            </span>
           </p>
         </div>
-        <div className="grid gap-4 md:grid-cols-2">
-          <TeamSnapshotCard
-            side="Team A"
-            teamName={teamA.name}
-            abbreviation={abbreviationA}
-            sections={seasonSnapshotSections(
-              seasonA,
-              seasonOffenseA,
-              seasonPitchingA
-            )}
-          />
-          <TeamSnapshotCard
-            side="Team B"
-            teamName={teamB.name}
-            abbreviation={abbreviationB}
-            sections={seasonSnapshotSections(
-              seasonB,
-              seasonOffenseB,
-              seasonPitchingB
-            )}
-          />
+        <div className="grid items-start gap-4 lg:grid-cols-3">
+          {seasonComparisonGroups(
+            { season: seasonA, offense: seasonOffenseA, pitching: seasonPitchingA },
+            { season: seasonB, offense: seasonOffenseB, pitching: seasonPitchingB }
+          ).map((group) => (
+            <MetricComparison
+              key={group.title}
+              title={group.title}
+              teamA={abbreviationA}
+              teamB={abbreviationB}
+              rows={group.rows}
+            />
+          ))}
         </div>
       </section>
 
@@ -1399,38 +1402,17 @@ export default async function ScoutingReportPage({
         <MetricComparison
           teamA={abbreviationA}
           teamB={abbreviationB}
+          title="Last 14"
           rows={[
             {
               label: "W-L",
               teamAValue: rollingA ? `${rollingA.wins}-${rollingA.losses}` : "--",
               teamBValue: rollingB ? `${rollingB.wins}-${rollingB.losses}` : "--",
             },
-            {
-              label: "Win %",
-              teamAValue: formatDecimal(rollingA?.winning_percentage, 3),
-              teamBValue: formatDecimal(rollingB?.winning_percentage, 3),
-            },
-            {
-              label: "RS/G",
-              teamAValue: formatDecimal(rollingA?.runs_scored_per_game),
-              teamBValue: formatDecimal(rollingB?.runs_scored_per_game),
-            },
-            {
-              label: "RA/G",
-              teamAValue: formatDecimal(rollingA?.runs_allowed_per_game),
-              teamBValue: formatDecimal(rollingB?.runs_allowed_per_game),
-            },
-            {
-              label: "Diff/G",
-              teamAValue: formatDifferential(
-                rollingA?.run_differential_per_game,
-                2
-              ),
-              teamBValue: formatDifferential(
-                rollingB?.run_differential_per_game,
-                2
-              ),
-            },
+            compareRow("Win %", rollingA?.winning_percentage, rollingB?.winning_percentage, dec3, "higher"),
+            compareRow("RS/G", rollingA?.runs_scored_per_game, rollingB?.runs_scored_per_game, dec2, "higher"),
+            compareRow("RA/G", rollingA?.runs_allowed_per_game, rollingB?.runs_allowed_per_game, dec2, "lower"),
+            compareRow("Diff/G", rollingA?.run_differential_per_game, rollingB?.run_differential_per_game, diff2, "higher"),
           ]}
         />
       </section>
@@ -1450,44 +1432,13 @@ export default async function ScoutingReportPage({
         <MetricComparison
           teamA={abbreviationA}
           teamB={abbreviationB}
+          title="Offense · 7d"
           rows={[
-            {
-              label: "BA",
-              teamAValue: formatBaseballRate(
-                rolling7TeamOffenseA?.batting_average
-              ),
-              teamBValue: formatBaseballRate(
-                rolling7TeamOffenseB?.batting_average
-              ),
-            },
-            {
-              label: "OPS",
-              teamAValue: formatBaseballRate(rolling7TeamOffenseA?.ops),
-              teamBValue: formatBaseballRate(rolling7TeamOffenseB?.ops),
-            },
-            {
-              label: "HR",
-              teamAValue: formatInteger(rolling7TeamOffenseA?.home_runs),
-              teamBValue: formatInteger(rolling7TeamOffenseB?.home_runs),
-            },
-            {
-              label: "Runs",
-              teamAValue: formatInteger(rolling7TeamOffenseA?.runs),
-              teamBValue: formatInteger(rolling7TeamOffenseB?.runs),
-            },
-            {
-              label: "Avg Exit Velocity",
-              teamAValue:
-                rolling7TeamOffenseA?.avg_exit_velocity === null ||
-                !rolling7TeamOffenseA
-                  ? "--"
-                  : `${formatDecimal(rolling7TeamOffenseA.avg_exit_velocity, 1)} mph`,
-              teamBValue:
-                rolling7TeamOffenseB?.avg_exit_velocity === null ||
-                !rolling7TeamOffenseB
-                  ? "--"
-                  : `${formatDecimal(rolling7TeamOffenseB.avg_exit_velocity, 1)} mph`,
-            },
+            compareRow("BA", rolling7TeamOffenseA?.batting_average, rolling7TeamOffenseB?.batting_average, rate3, "higher"),
+            compareRow("OPS", rolling7TeamOffenseA?.ops, rolling7TeamOffenseB?.ops, rate3, "higher"),
+            compareRow("HR", rolling7TeamOffenseA?.home_runs, rolling7TeamOffenseB?.home_runs, int, "higher"),
+            compareRow("Runs", rolling7TeamOffenseA?.runs, rolling7TeamOffenseB?.runs, int, "higher"),
+            compareRow("Avg EV", rolling7TeamOffenseA?.avg_exit_velocity, rolling7TeamOffenseB?.avg_exit_velocity, velo, "higher"),
           ]}
         />
       </section>
@@ -1507,62 +1458,13 @@ export default async function ScoutingReportPage({
         <MetricComparison
           teamA={abbreviationA}
           teamB={abbreviationB}
+          title="Pitching · 7d"
           rows={[
-            {
-              label: "Strikeouts",
-              teamAValue: formatInteger(rolling7TeamPitchingA?.strikeouts),
-              teamBValue: formatInteger(rolling7TeamPitchingB?.strikeouts),
-            },
-            {
-              label: "Avg Pitch Speed",
-              teamAValue:
-                rolling7TeamPitchingA?.avg_pitch_speed === null ||
-                !rolling7TeamPitchingA
-                  ? "--"
-                  : `${formatDecimal(rolling7TeamPitchingA.avg_pitch_speed, 1)} mph`,
-              teamBValue:
-                rolling7TeamPitchingB?.avg_pitch_speed === null ||
-                !rolling7TeamPitchingB
-                  ? "--"
-                  : `${formatDecimal(rolling7TeamPitchingB.avg_pitch_speed, 1)} mph`,
-            },
-            {
-              label: "Avg Spin Rate",
-              teamAValue:
-                rolling7TeamPitchingA?.avg_spin_rate === null ||
-                !rolling7TeamPitchingA
-                  ? "--"
-                  : `${formatDecimal(rolling7TeamPitchingA.avg_spin_rate, 0)} rpm`,
-              teamBValue:
-                rolling7TeamPitchingB?.avg_spin_rate === null ||
-                !rolling7TeamPitchingB
-                  ? "--"
-                  : `${formatDecimal(rolling7TeamPitchingB.avg_spin_rate, 0)} rpm`,
-            },
-            {
-              label: "ERA",
-              teamAValue:
-                rolling7TeamPitchingA?.era === null || !rolling7TeamPitchingA
-                  ? "--"
-                  : formatDecimal(rolling7TeamPitchingA.era),
-              teamBValue:
-                rolling7TeamPitchingB?.era === null || !rolling7TeamPitchingB
-                  ? "--"
-                  : formatDecimal(rolling7TeamPitchingB.era),
-            },
-            {
-              label: "WHIP",
-              teamAValue:
-                rolling7TeamPitchingA?.whip === null ||
-                !rolling7TeamPitchingA
-                  ? "--"
-                  : formatDecimal(rolling7TeamPitchingA.whip),
-              teamBValue:
-                rolling7TeamPitchingB?.whip === null ||
-                !rolling7TeamPitchingB
-                  ? "--"
-                  : formatDecimal(rolling7TeamPitchingB.whip),
-            },
+            compareRow("ERA", rolling7TeamPitchingA?.era, rolling7TeamPitchingB?.era, dec2, "lower"),
+            compareRow("WHIP", rolling7TeamPitchingA?.whip, rolling7TeamPitchingB?.whip, dec2, "lower"),
+            compareRow("Strikeouts", rolling7TeamPitchingA?.strikeouts, rolling7TeamPitchingB?.strikeouts, int, "higher"),
+            compareRow("Pitch Speed", rolling7TeamPitchingA?.avg_pitch_speed, rolling7TeamPitchingB?.avg_pitch_speed, velo),
+            compareRow("Spin Rate", rolling7TeamPitchingA?.avg_spin_rate, rolling7TeamPitchingB?.avg_spin_rate, spin),
           ]}
         />
       </section>
