@@ -1,9 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import {
   CartesianGrid,
-  Legend,
   ResponsiveContainer,
   Scatter,
   ScatterChart,
@@ -13,41 +13,163 @@ import {
   ZAxis,
 } from "recharts";
 
-import { CHART_SERIES as COLORS, chartTheme } from "@/lib/chart-theme";
+import ChartTooltip from "@/components/charts/ChartTooltip";
+import { cn } from "@/lib/cn";
+import {
+  CHART_SERIES as COLORS,
+  TOUCH_TARGET_RADIUS,
+  axisProps,
+  chartTheme,
+  gridProps,
+  tooltipCursor,
+} from "@/lib/chart-theme";
 import type { PitcherMapPoint } from "@/lib/data/pitchers";
 
 type PitcherMapChartProps = { points: PitcherMapPoint[] };
 type DotProps = { cx?: number; cy?: number; fill?: string; payload?: PitcherMapPoint };
-const pct = (value: number | null) => value === null ? "—" : `${(value * 100).toFixed(1)}%`;
+
+const pct = (value: number | null) => (value === null ? "—" : `${(value * 100).toFixed(1)}%`);
 
 export default function PitcherMapChart({ points }: PitcherMapChartProps) {
   const router = useRouter();
+  const [focusedGroup, setFocusedGroup] = useState<string | null>(null);
+  const [pinnedGroup, setPinnedGroup] = useState<string | null>(null);
+  const highlighted = focusedGroup ?? pinnedGroup;
+
   const groups = new Map<string, PitcherMapPoint[]>();
   for (const point of points) {
     const key = point.archetypeName ?? "Unassigned";
     groups.set(key, [...(groups.get(key) ?? []), point]);
   }
+  const entries = [...groups.entries()].map(([name, data], index) => ({
+    name,
+    data,
+    color: COLORS[index % COLORS.length],
+  }));
 
-  function MapDot(props: DotProps) {
+  function renderDot(groupName: string, props: DotProps) {
+    const dimmed = highlighted !== null && highlighted !== groupName;
     if (props.cx === undefined || props.cy === undefined || !props.payload) return <g />;
-    return <circle cx={props.cx} cy={props.cy} r={6} fill={props.fill} stroke={chartTheme.surface} strokeWidth={2} className="cursor-pointer outline-none transition-opacity hover:opacity-75" tabIndex={0} role="link" aria-label={`View ${props.payload.fullName}`} onClick={() => router.push(`/pitchers/${props.payload?.mlbPlayerId}`)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") router.push(`/pitchers/${props.payload?.mlbPlayerId}`); }} />;
+    const point = props.payload;
+    const open = () => router.push(`/pitchers/${point.mlbPlayerId}`);
+    return (
+      <g
+        className="cursor-pointer outline-none [&:focus-visible>circle:last-child]:stroke-accent"
+        tabIndex={dimmed ? -1 : 0}
+        role="link"
+        aria-label={`View ${point.fullName}`}
+        onClick={open}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            open();
+          }
+        }}
+        style={{ opacity: dimmed ? 0.12 : 1, transition: "opacity 150ms" }}
+      >
+        {/* Invisible, finger-sized hit area. */}
+        <circle cx={props.cx} cy={props.cy} r={TOUCH_TARGET_RADIUS} fill="transparent" />
+        <circle
+          cx={props.cx}
+          cy={props.cy}
+          r={highlighted === groupName ? 7 : 6}
+          fill={props.fill}
+          stroke={chartTheme.surface}
+          strokeWidth={2}
+        />
+      </g>
+    );
   }
 
-  return <div className="h-[560px] w-full" role="img" aria-label="Pitcher similarity map">
-    <ResponsiveContainer width="100%" height="100%">
-      <ScatterChart margin={{ top: 20, right: 24, bottom: 28, left: 4 }}>
-        <CartesianGrid stroke={chartTheme.grid} strokeDasharray="4 4" />
-        <XAxis type="number" dataKey="mapX" name="Similarity X" stroke={chartTheme.grid} tick={{ fill: chartTheme.axis, fontSize: 12 }} label={{ value: "Model similarity X", position: "insideBottom", offset: -18, fill: chartTheme.axis }} />
-        <YAxis type="number" dataKey="mapY" name="Similarity Y" stroke={chartTheme.grid} tick={{ fill: chartTheme.axis, fontSize: 12 }} label={{ value: "Model similarity Y", angle: -90, position: "insideLeft", fill: chartTheme.axis }} />
-        <ZAxis range={[70, 70]} />
-        <Tooltip cursor={{ strokeDasharray: "4 4", stroke: chartTheme.axis }} content={({ active, payload }) => {
-          const point = payload?.[0]?.payload as PitcherMapPoint | undefined;
-          if (!active || !point) return null;
-          return <div className="max-w-64 rounded-lg bg-surface-raised p-3 text-xs shadow-popover"><p className="font-semibold text-fg">{point.fullName}</p><dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-fg-muted"><dt>Archetype</dt><dd className="text-right font-medium">{point.archetypeName ?? "Unassigned"}</dd><dt>Primary pitch</dt><dd className="text-right font-medium">{point.primaryPitchType ?? "—"}</dd><dt>Fastball</dt><dd className="text-right font-medium">{point.fastballVelocity === null ? "—" : `${point.fastballVelocity.toFixed(1)} mph`}</dd><dt>Whiff rate</dt><dd className="text-right font-medium">{pct(point.overallWhiffRate)}</dd><dt>Confidence</dt><dd className="text-right font-medium">{pct(point.archetypeProbability)}</dd></dl><p className="mt-2 font-medium text-accent">Click to view profile</p></div>;
-        }} />
-        <Legend verticalAlign="top" height={40} wrapperStyle={{ fontSize: 12, color: chartTheme.textMuted }} />
-        {[...groups.entries()].map(([name, data], index) => <Scatter key={name} name={name} data={data} fill={COLORS[index % COLORS.length]} shape={<MapDot />} />)}
-      </ScatterChart>
-    </ResponsiveContainer>
-  </div>;
+  return (
+    <div className="w-full">
+      <ul className="mb-3 flex flex-wrap gap-1.5" aria-label="Archetypes (hover or tap to highlight)">
+        {entries.map((entry) => {
+          const active = highlighted === entry.name;
+          const dimmed = highlighted !== null && !active;
+          return (
+            <li key={entry.name}>
+              <button
+                type="button"
+                aria-pressed={pinnedGroup === entry.name}
+                onMouseEnter={() => setFocusedGroup(entry.name)}
+                onMouseLeave={() => setFocusedGroup(null)}
+                onFocus={() => setFocusedGroup(entry.name)}
+                onBlur={() => setFocusedGroup(null)}
+                onClick={() => setPinnedGroup((current) => (current === entry.name ? null : entry.name))}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-[color,background-color,border-color,opacity] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                  active
+                    ? "border-border-strong bg-surface-raised text-fg"
+                    : "border-border text-fg-muted hover:text-fg",
+                  dimmed && "opacity-50"
+                )}
+              >
+                <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ background: entry.color }} />
+                {entry.name}
+                <span className="tabular-nums text-fg-subtle">{entry.data.length}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="h-[460px] w-full sm:h-[560px]" role="img" aria-label="Pitcher similarity map">
+        <ResponsiveContainer width="100%" height="100%">
+          <ScatterChart margin={{ top: 12, right: 16, bottom: 28, left: 4 }}>
+            <CartesianGrid {...gridProps} />
+            <XAxis
+              type="number"
+              dataKey="mapX"
+              name="Similarity X"
+              {...axisProps}
+              label={{ value: "Model similarity X", position: "insideBottom", offset: -18, fill: chartTheme.axis, fontSize: 12 }}
+            />
+            <YAxis
+              type="number"
+              dataKey="mapY"
+              name="Similarity Y"
+              {...axisProps}
+              label={{ value: "Model similarity Y", angle: -90, position: "insideLeft", fill: chartTheme.axis, fontSize: 12 }}
+            />
+            <ZAxis range={[70, 70]} />
+            <Tooltip
+              cursor={tooltipCursor}
+              content={({ active, payload }) => {
+                const point = payload?.[0]?.payload as PitcherMapPoint | undefined;
+                if (!active || !point) return null;
+                const color = entries.find((entry) => entry.name === (point.archetypeName ?? "Unassigned"))?.color;
+                return (
+                  <ChartTooltip
+                    title={point.fullName}
+                    rows={[
+                      { label: "Archetype", value: point.archetypeName ?? "Unassigned", color },
+                      { label: "Primary pitch", value: point.primaryPitchType ?? "—" },
+                      {
+                        label: "Fastball",
+                        value: point.fastballVelocity === null ? "—" : `${point.fastballVelocity.toFixed(1)} mph`,
+                      },
+                      { label: "Whiff rate", value: pct(point.overallWhiffRate) },
+                      { label: "Confidence", value: pct(point.archetypeProbability) },
+                    ]}
+                    footer="Tap or click to view profile"
+                  />
+                );
+              }}
+            />
+            {entries.map((entry) => (
+              <Scatter
+                key={entry.name}
+                name={entry.name}
+                data={entry.data}
+                fill={entry.color}
+                shape={(props: unknown) => renderDot(entry.name, props as DotProps)}
+                isAnimationActive={false}
+              />
+            ))}
+          </ScatterChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
 }

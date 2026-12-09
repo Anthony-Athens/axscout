@@ -1,11 +1,14 @@
+import Link from "next/link";
+
 import FavoriteTeamsOverview from "@/components/FavoriteTeamsOverview";
 import PageHeader from "@/components/layout/PageHeader";
 import TeamSeasonTable from "@/components/TeamSeasonTable";
 import TeamSelector from "@/components/TeamSelector";
 import TodaysGamesTable from "@/components/TodaysGamesTable";
-import DashboardGrid from "@/components/ui/DashboardGrid";
+import { ButtonLink } from "@/components/ui/Button";
+import Card from "@/components/ui/Card";
 import SectionCard from "@/components/ui/SectionCard";
-import StatCard from "@/components/ui/StatCard";
+import Stat from "@/components/ui/Stat";
 import { createPageMetadata } from "@/lib/metadata";
 import { createClient } from "@/lib/supabase/server";
 
@@ -36,13 +39,30 @@ async function getLastSuccessfulRefresh(supabase: Supabase) {
     .single();
 
   if (error || !data?.finished_at) {
-    return "Awaiting data refresh";
+    return null;
   }
 
-  return new Date(data.finished_at).toLocaleString("en-US", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+  const finishedAt = new Date(data.finished_at);
+  if (Number.isNaN(finishedAt.getTime())) {
+    return null;
+  }
+
+  const ageHours = (Date.now() - finishedAt.getTime()) / 3_600_000;
+  return {
+    relative: formatAge(ageHours),
+    absolute: finishedAt.toLocaleString("en-US", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: "America/New_York",
+    }),
+    live: ageHours < 24,
+  };
+}
+
+function formatAge(hours: number) {
+  if (hours < 1) return `${Math.max(1, Math.round(hours * 60))}m ago`;
+  if (hours < 48) return `${Math.round(hours)}h ago`;
+  return `${Math.round(hours / 24)}d ago`;
 }
 
 async function getTrackedGamesCount(supabase: Supabase) {
@@ -51,6 +71,24 @@ async function getTrackedGamesCount(supabase: Supabase) {
     .select("*", { count: "exact", head: true });
 
   return error || count === null ? 0 : count;
+}
+
+async function getModelAccuracy(supabase: Supabase) {
+  const [total, correct] = await Promise.all([
+    supabase
+      .from("prediction_results")
+      .select("*", { count: "exact", head: true }),
+    supabase
+      .from("prediction_results")
+      .select("*", { count: "exact", head: true })
+      .eq("prediction_correct", true),
+  ]);
+
+  if (total.error || correct.error || !total.count) {
+    return null;
+  }
+
+  return { scored: total.count, accuracy: (correct.count ?? 0) / total.count };
 }
 
 async function getTeamSeasonRows(supabase: Supabase) {
@@ -153,13 +191,19 @@ export default async function DashboardPage() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const [lastUpdated, trackedGamesCount, teamSeasonRows, todaysGames] =
-    await Promise.all([
-      getLastSuccessfulRefresh(supabase),
-      getTrackedGamesCount(supabase),
-      getTeamSeasonRows(supabase),
-      getTodaysGames(supabase),
-    ]);
+  const [
+    lastRefresh,
+    trackedGamesCount,
+    modelAccuracy,
+    teamSeasonRows,
+    todaysGames,
+  ] = await Promise.all([
+    getLastSuccessfulRefresh(supabase),
+    getTrackedGamesCount(supabase),
+    getModelAccuracy(supabase),
+    getTeamSeasonRows(supabase),
+    getTodaysGames(supabase),
+  ]);
 
   const personalization = user
     ? await getPersonalization(supabase, user.id)
@@ -171,71 +215,114 @@ export default async function DashboardPage() {
       <PageHeader
         label="Dashboard"
         title="Your MLB Command Center"
-        description="Track public MLB performance, monitor season records, and surface useful baseball intelligence."
+        description="Today's slate, model performance, and season standings in one place."
+        responsive
       />
 
-      <DashboardGrid>
-        <StatCard
-          label="Favorite Teams"
-          value={user ? favoriteCount : "--"}
-          helperText={user ? "Saved to your account" : "Log in to save teams"}
+      <Card
+        padding="sm"
+        className="grid grid-cols-2 gap-x-4 gap-y-5 sm:p-5 lg:grid-cols-4 lg:divide-x lg:divide-border lg:[&>*]:pl-5 lg:[&>*:first-child]:pl-0"
+      >
+        <Stat
+          label="Last refresh"
+          value={
+            <span className="inline-flex items-center gap-2">
+              {lastRefresh?.live && (
+                <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-positive opacity-60" />
+                  <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-positive" />
+                </span>
+              )}
+              {lastRefresh?.relative ?? "--"}
+            </span>
+          }
+          helperText={
+            lastRefresh
+              ? `${lastRefresh.live ? "Live · " : "Stale · "}${lastRefresh.absolute}`
+              : "Awaiting data refresh"
+          }
         />
-        <StatCard
-          label="Tracked Games"
-          value={trackedGamesCount}
+        <Stat
+          label="Tracked games"
+          value={trackedGamesCount.toLocaleString("en-US")}
           helperText="Loaded from warehouse"
         />
-        <StatCard label="Model Accuracy" value="--" helperText="Coming soon" />
-        <StatCard
-          label="Last Updated"
-          value={lastUpdated}
-          helperText="Latest successful data refresh"
+        <Stat
+          label="Model accuracy"
+          value={modelAccuracy ? `${Math.round(modelAccuracy.accuracy * 100)}%` : "--"}
+          helperText={
+            modelAccuracy ? (
+              <Link href="/predictions" className="hover:text-accent">
+                {modelAccuracy.scored.toLocaleString("en-US")} games scored →
+              </Link>
+            ) : (
+              "No scored predictions yet"
+            )
+          }
         />
-      </DashboardGrid>
+        <Stat
+          label="Favorite teams"
+          value={user ? favoriteCount : "--"}
+          helperText={
+            user ? (
+              "Saved to your account"
+            ) : (
+              <Link href="/login" className="text-accent hover:text-accent/80">
+                Log in to save teams
+              </Link>
+            )
+          }
+        />
+      </Card>
+
+      <div className="mt-6">
+        <SectionCard
+          title="Today's Games"
+          description={`${todaysGames.length} game${todaysGames.length === 1 ? "" : "s"} on today's slate.`}
+          action={
+            <ButtonLink href="/predictions" variant="secondary" size="sm">
+              Predictions →
+            </ButtonLink>
+          }
+        >
+          <TodaysGamesTable games={todaysGames} />
+        </SectionCard>
+      </div>
 
       {user && personalization && (
-        <>
-          <div className="mt-8">
-            <SectionCard
-              title="My Teams"
-              description="Season and recent form for your favorite teams."
-            >
-              <FavoriteTeamsOverview teams={personalization.favoriteRows} />
-            </SectionCard>
-          </div>
-
-          <div className="mt-8">
-            <SectionCard
-              title="Select Favorite Teams"
-              description="Select the teams you want to follow on your dashboard."
-            >
-              <TeamSelector
-                teams={personalization.teams}
-                favoriteTeamIds={personalization.favoriteTeamIds}
-                isLoggedIn
-              />
-            </SectionCard>
-          </div>
-        </>
+        <div className="mt-8">
+          <SectionCard
+            title="My Teams"
+            description="Season and recent form for your favorite teams."
+          >
+            <FavoriteTeamsOverview teams={personalization.favoriteRows} />
+          </SectionCard>
+        </div>
       )}
 
       <div className="mt-8">
         <SectionCard
           title="Team Season Overview"
-          description="Season-to-date team records and run production from the AXScout warehouse."
+          description="Season-to-date records and run production. Filter by league or division."
         >
           <TeamSeasonTable rows={teamSeasonRows} />
         </SectionCard>
       </div>
 
-      <div className="mt-8">
-        <SectionCard
-          title="Today's Games"
-          description="Current MLB matchups loaded from the AXScout warehouse."
-        >
-          <TodaysGamesTable games={todaysGames} />
-        </SectionCard>
-      </div>
+      {user && personalization && (
+        <div className="mt-8">
+          <SectionCard
+            title="Select Favorite Teams"
+            description="Select the teams you want to follow on your dashboard."
+          >
+            <TeamSelector
+              teams={personalization.teams}
+              favoriteTeamIds={personalization.favoriteTeamIds}
+              isLoggedIn
+            />
+          </SectionCard>
+        </div>
+      )}
     </div>
   );
 }

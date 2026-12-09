@@ -1,16 +1,17 @@
-import WeeklyMetricChart, {
-  type WeeklyMetricPoint,
-} from "@/components/charts/WeeklyMetricChart";
+import WeeklyMetricChart from "@/components/charts/WeeklyMetricChart";
 import PageHeader from "@/components/layout/PageHeader";
 import PlayerTrendsFilter, {
   type PlayerFilterOption,
 } from "@/components/PlayerTrendsFilter";
-import DashboardGrid from "@/components/ui/DashboardGrid";
+import MetricPanel, { type PanelMetric } from "@/components/trends/MetricPanel";
+import Badge from "@/components/ui/Badge";
+import Card from "@/components/ui/Card";
 import EmptyState from "@/components/ui/EmptyState";
-import SectionCard from "@/components/ui/SectionCard";
-import StatCard from "@/components/ui/StatCard";
+import type { StatDelta } from "@/components/ui/Stat";
+import TeamChip from "@/components/ui/TeamChip";
 import { createPageMetadata } from "@/lib/metadata";
 import { createClient } from "@/lib/supabase/server";
+import { chartData, num, signed, weeklyLeagueAverage } from "@/lib/trends";
 
 export const metadata = createPageMetadata({
   title: "Player Trends",
@@ -62,18 +63,49 @@ type PitchingWeekly = {
   avg_spin_rate: number | null;
 };
 
-function formatDecimal(value: number | null | undefined, digits = 3) {
-  return value === null || value === undefined ? "--" : value.toFixed(digits);
+type TeamOffenseWeekly = {
+  week_start_date: string;
+  batting_average: number | null;
+  ops: number | null;
+  avg_exit_velocity: number | null;
+};
+
+type TeamPitchingWeekly = {
+  week_start_date: string;
+  avg_pitch_speed: number | null;
+  avg_spin_rate: number | null;
+};
+
+function fixed(value: unknown, digits: number, dropLeadingZero = false) {
+  const number = num(value);
+  if (number === null) return "--";
+  const text = number.toFixed(digits);
+  return dropLeadingZero ? text.replace(/^(-?)0\./, "$1.") : text;
 }
 
-function chartData<T extends { week_start_date: string }>(
-  rows: T[],
-  key: keyof T
-): WeeklyMetricPoint[] {
-  return rows.map((row) => ({
-    week_start_date: row.week_start_date,
-    value: typeof row[key] === "number" ? row[key] : null,
-  }));
+/** Latest week minus season value. */
+function weekDelta(
+  weekly: Array<{ value: number | null }>,
+  season: unknown,
+  digits: number,
+  higherIsBetter = true,
+  dropLeadingZero = false
+): StatDelta | undefined {
+  const latest = [...weekly].reverse().find((point) => point.value !== null)?.value ?? null;
+  const base = num(season);
+  if (latest === null || base === null) return undefined;
+  const diff = latest - base;
+  const label = signed(diff, digits);
+  return {
+    label: `${dropLeadingZero ? label.replace(/^([+-]?)0\./, "$1.") : label} last wk`,
+    direction: Math.abs(diff) < 10 ** -digits / 2 ? "flat" : diff > 0 ? "up" : "down",
+    higherIsBetter,
+  };
+}
+
+function handedness(bats: string | null | undefined, throws: string | null | undefined) {
+  if (!bats && !throws) return null;
+  return `B/T ${bats ?? "?"}/${throws ?? "?"}`;
 }
 
 export default async function IndividualTrendsPage({
@@ -162,7 +194,7 @@ export default async function IndividualTrendsPage({
   }
 
   const playerId = selectedPlayer.mlb_player_id;
-  const [offenseSeasonResult, pitchingSeasonResult] = await Promise.all([
+  const [offenseSeasonResult, pitchingSeasonResult, handednessResult] = await Promise.all([
     supabase
       .from("agg_player_offense_season")
       .select(
@@ -181,9 +213,15 @@ export default async function IndividualTrendsPage({
       .order("season", { ascending: false })
       .limit(1)
       .maybeSingle(),
+    supabase
+      .from("dim_players")
+      .select("bats, throws")
+      .eq("mlb_player_id", playerId)
+      .maybeSingle(),
   ]);
   const offenseSeason = offenseSeasonResult.data as OffenseSeason | null;
   const pitchingSeason = pitchingSeasonResult.data as PitchingSeason | null;
+  const hands = handednessResult.data as { bats: string | null; throws: string | null } | null;
 
   let offenseWeeklyQuery = supabase
     .from("agg_player_offense_weekly")
@@ -216,237 +254,226 @@ export default async function IndividualTrendsPage({
     (pitchingWeeklyResult.data ?? []) as PitchingWeekly[]
   ).reverse();
 
+  // League reference for rate stats: the mean of all teams' weekly values.
+  // Counting stats (HR, K, BB) have no fair player-level reference here.
+  const offenseWeeks = offenseWeekly.map((row) => row.week_start_date);
+  const pitchingWeeks = pitchingWeekly.map((row) => row.week_start_date);
+  const [leagueOffenseResult, leaguePitchingResult] = await Promise.all([
+    offenseWeeks.length
+      ? supabase
+          .from("agg_team_offense_weekly")
+          .select("week_start_date, batting_average, ops, avg_exit_velocity")
+          .in("week_start_date", offenseWeeks)
+          .limit(1000)
+      : Promise.resolve({ data: [] }),
+    pitchingWeeks.length
+      ? supabase
+          .from("agg_team_pitching_weekly")
+          .select("week_start_date, avg_pitch_speed, avg_spin_rate")
+          .in("week_start_date", pitchingWeeks)
+          .limit(1000)
+      : Promise.resolve({ data: [] }),
+  ]);
+  const leagueOffense = (leagueOffenseResult.data ?? []) as TeamOffenseWeekly[];
+  const leaguePitching = (leaguePitchingResult.data ?? []) as TeamPitchingWeekly[];
+
+  const opsSeries = chartData(offenseWeekly, "ops", weeklyLeagueAverage(leagueOffense, "ops"));
+  const veloSeries = chartData(
+    pitchingWeekly,
+    "avg_pitch_speed",
+    weeklyLeagueAverage(leaguePitching, "avg_pitch_speed")
+  );
+
+  const team = selectedPlayer.current_team_abbreviation;
+  const handText = handedness(hands?.bats, hands?.throws);
+
+  const offenseMetrics: PanelMetric[] = offenseSeason
+    ? [
+        { label: "Plate appearances", value: offenseSeason.plate_appearances ?? "--" },
+        { label: "Batting avg", value: fixed(offenseSeason.batting_average, 3, true) },
+        { label: "OBP", value: fixed(offenseSeason.obp, 3, true) },
+        { label: "SLG", value: fixed(offenseSeason.slg, 3, true) },
+        { label: "Home runs", value: offenseSeason.home_runs ?? "--" },
+        { label: "Exit velocity", value: fixed(offenseSeason.avg_exit_velocity, 1), unit: "mph" },
+      ]
+    : [];
+
+  const hasEra = num(pitchingSeason?.era) !== null;
+  const pitchingMetrics: PanelMetric[] = pitchingSeason
+    ? [
+        hasEra
+          ? { label: "Strikeouts", value: pitchingSeason.strikeouts ?? "--" }
+          : { label: "ERA", value: "--", helperText: "Coming soon" },
+        { label: "WHIP", value: fixed(pitchingSeason.whip, 2) },
+        { label: "Batters faced", value: pitchingSeason.batters_faced ?? "--" },
+        { label: "Walks", value: pitchingSeason.walks ?? "--" },
+        { label: "Hits allowed", value: pitchingSeason.hits_allowed ?? "--" },
+        { label: "HR allowed", value: pitchingSeason.home_runs_allowed ?? "--" },
+        {
+          label: "Pitch speed",
+          value: fixed(pitchingSeason.avg_pitch_speed, 1),
+          unit: "mph",
+          delta: weekDelta(veloSeries, pitchingSeason.avg_pitch_speed, 1),
+        },
+        { label: "Spin rate", value: fixed(pitchingSeason.avg_spin_rate, 0), unit: "rpm" },
+      ]
+    : [];
+
   return (
     <div>
-      <PageHeader
-        label="Player Trends"
-        title={selectedPlayer.full_name}
-        description="Year-to-date performance and weekly Statcast trends."
-      />
+      <PageHeader label="Player Trends" title="MLB Player Trends" responsive />
 
-      <div className="mb-8 flex flex-wrap gap-x-8 gap-y-3 border-y border-border py-4 text-sm">
-        <p>
-          <span className="text-fg-subtle">Team</span>{" "}
-          <span className="font-semibold text-fg">
-            {selectedPlayer.current_team_abbreviation ?? "--"}
-          </span>
-        </p>
-        <p>
-          <span className="text-fg-subtle">Position</span>{" "}
-          <span className="font-semibold text-fg">
-            {selectedPlayer.primary_position ?? "--"}
-          </span>
-        </p>
-        <p>
-          <span className="text-fg-subtle">MLB ID</span>{" "}
-          <span className="font-semibold text-fg">{playerId}</span>
-        </p>
-      </div>
-
-      <SectionCard
-        title="Player Search"
-        description="Find a player by name, team, position, or MLB ID."
-      >
-        <PlayerTrendsFilter players={players} selectedPlayerId={playerId} />
-      </SectionCard>
-
-      <section className="mt-8" aria-labelledby="offense-heading">
-        <div className="mb-5">
-          <h2 id="offense-heading" className="text-xl font-semibold text-fg">
-            YTD Offense
-          </h2>
-          <p className="mt-1 text-sm text-fg-muted">
-            {offenseSeason
-              ? `${offenseSeason.season} season-to-date batting performance.`
-              : "Season-to-date batting performance."}
-          </p>
+      <Card padding="none" className="mb-6 overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-4 p-4 sm:p-6">
+          <div className="min-w-0">
+            <h2 className="text-2xl font-extrabold tracking-tight text-fg sm:text-3xl">
+              {selectedPlayer.full_name}
+            </h2>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {team ? <TeamChip abbreviation={team} showName /> : <Badge>Free agent</Badge>}
+              {selectedPlayer.primary_position && <Badge>{selectedPlayer.primary_position}</Badge>}
+              {handText && <Badge>{handText}</Badge>}
+            </div>
+          </div>
+          <p className="text-xs tabular-nums text-fg-subtle">MLB ID {playerId}</p>
         </div>
-        {offenseSeason ? (
-          <DashboardGrid>
-            <StatCard
-              label="Plate Appearances"
-              value={offenseSeason.plate_appearances ?? "--"}
-            />
-            <StatCard
-              label="Batting Average"
-              value={formatDecimal(offenseSeason.batting_average)}
-            />
-            <StatCard label="OBP" value={formatDecimal(offenseSeason.obp)} />
-            <StatCard label="SLG" value={formatDecimal(offenseSeason.slg)} />
-            <StatCard label="OPS" value={formatDecimal(offenseSeason.ops)} />
-            <StatCard
-              label="Home Runs"
-              value={offenseSeason.home_runs ?? "--"}
-            />
-            <StatCard
-              label="Avg Exit Velocity"
-              value={formatDecimal(offenseSeason.avg_exit_velocity, 2)}
-              helperText="mph"
-            />
-          </DashboardGrid>
-        ) : (
-          <EmptyState
-            title="No offense data"
-            description="No season offense aggregate is available for this player."
-          />
-        )}
-      </section>
-
-      <section className="mt-8" aria-labelledby="pitching-heading">
-        <div className="mb-5">
-          <h2 id="pitching-heading" className="text-xl font-semibold text-fg">
-            YTD Pitching
-          </h2>
-          <p className="mt-1 text-sm text-fg-muted">
-            {pitchingSeason
-              ? `${pitchingSeason.season} season-to-date pitching performance.`
-              : "Season-to-date pitching performance."}
-          </p>
+        <div className="border-t border-border bg-surface-raised/40 p-4 sm:px-6">
+          <PlayerTrendsFilter players={players} selectedPlayerId={playerId} />
         </div>
-        {pitchingSeason ? (
-          <DashboardGrid>
-            <StatCard
-              label="Batters Faced"
-              value={pitchingSeason.batters_faced ?? "--"}
-            />
-            <StatCard
-              label="Strikeouts"
-              value={pitchingSeason.strikeouts ?? "--"}
-            />
-            <StatCard label="Walks" value={pitchingSeason.walks ?? "--"} />
-            <StatCard
-              label="Hits Allowed"
-              value={pitchingSeason.hits_allowed ?? "--"}
-            />
-            <StatCard
-              label="Home Runs Allowed"
-              value={pitchingSeason.home_runs_allowed ?? "--"}
-            />
-            <StatCard
-              label="Avg Pitch Speed"
-              value={formatDecimal(pitchingSeason.avg_pitch_speed, 2)}
-              helperText="mph"
-            />
-            <StatCard
-              label="Avg Spin Rate"
-              value={formatDecimal(pitchingSeason.avg_spin_rate, 0)}
-              helperText="rpm"
-            />
-            <StatCard
-              label="ERA"
-              value={formatDecimal(pitchingSeason.era, 2)}
-              helperText={pitchingSeason.era === null ? "Coming soon" : undefined}
-            />
-            <StatCard
-              label="WHIP"
-              value={formatDecimal(pitchingSeason.whip)}
-              helperText={pitchingSeason.whip === null ? "Coming soon" : undefined}
-            />
-          </DashboardGrid>
-        ) : (
-          <EmptyState
-            title="No pitching data"
-            description="No season pitching aggregate is available for this player."
-          />
-        )}
-      </section>
+      </Card>
 
-      <section className="mt-8" aria-labelledby="offense-trends-heading">
-        <div className="mb-5">
-          <h2
-            id="offense-trends-heading"
-            className="text-xl font-semibold text-fg"
-          >
-            Weekly Offense Trends
-          </h2>
-          <p className="mt-1 text-sm text-fg-muted">
-            Weekly batting results and quality of contact.
-          </p>
-        </div>
-        {offenseWeekly.length ? (
+      <section aria-labelledby="season-heading">
+        <h2 id="season-heading" className="sr-only">
+          Season summary
+        </h2>
+        {offenseSeason || pitchingSeason ? (
           <div className="grid gap-4 lg:grid-cols-2">
+            {offenseSeason && (
+              <MetricPanel
+                title={`${offenseSeason.season} Offense`}
+                tone="offense"
+                lead={{
+                  label: "OPS",
+                  value: fixed(offenseSeason.ops, 3, true),
+                  delta: weekDelta(opsSeries, offenseSeason.ops, 3, true, true),
+                }}
+                metrics={offenseMetrics}
+              />
+            )}
+            {pitchingSeason && (
+              <MetricPanel
+                title={`${pitchingSeason.season} Pitching`}
+                tone="pitching"
+                lead={
+                  hasEra
+                    ? { label: "ERA", value: fixed(pitchingSeason.era, 2) }
+                    : { label: "Strikeouts", value: pitchingSeason.strikeouts ?? "--" }
+                }
+                metrics={pitchingMetrics}
+              />
+            )}
+          </div>
+        ) : (
+          <EmptyState
+            title="No season data"
+            description="No season offense or pitching aggregate is available for this player."
+          />
+        )}
+      </section>
+
+      {offenseWeekly.length > 0 && (
+        <section className="mt-10" aria-labelledby="offense-trends-heading">
+          <div className="mb-5">
+            <h2 id="offense-trends-heading" className="text-xl font-semibold text-fg">
+              Weekly Offense Trends
+            </h2>
+            <p className="mt-1 text-sm text-fg-muted">
+              Weekly batting results and quality of contact. Dashed lines show
+              the league average for the same week.
+            </p>
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <WeeklyMetricChart title="OPS" series="offense" data={opsSeries} valueFormat="rate3" />
             <WeeklyMetricChart
               title="Batting Average"
-              data={chartData(offenseWeekly, "batting_average")}
-              color="#38bdf8"
-              valueFormat="decimal3"
-            />
-            <WeeklyMetricChart
-              title="OPS"
-              data={chartData(offenseWeekly, "ops")}
-              color="#34d399"
-              valueFormat="decimal3"
+              series="offense"
+              data={chartData(offenseWeekly, "batting_average", weeklyLeagueAverage(leagueOffense, "batting_average"))}
+              valueFormat="rate3"
             />
             <WeeklyMetricChart
               title="Home Runs"
+              series="offense"
               data={chartData(offenseWeekly, "home_runs")}
-              color="#f59e0b"
               valueFormat="integer"
             />
             <WeeklyMetricChart
               title="Average Exit Velocity"
-              data={chartData(offenseWeekly, "avg_exit_velocity")}
-              color="#fb7185"
+              series="offense"
+              data={chartData(offenseWeekly, "avg_exit_velocity", weeklyLeagueAverage(leagueOffense, "avg_exit_velocity"))}
+              valueFormat="decimal1"
+              unit="mph"
             />
           </div>
-        ) : (
-          <EmptyState
-            title="No weekly offense trends"
-            description="Weekly offense aggregates are not available for this player."
-          />
-        )}
-      </section>
+        </section>
+      )}
 
-      <section className="mt-8" aria-labelledby="pitching-trends-heading">
-        <div className="mb-5">
-          <h2
-            id="pitching-trends-heading"
-            className="text-xl font-semibold text-fg"
-          >
-            Weekly Pitching Trends
-          </h2>
-          <p className="mt-1 text-sm text-fg-muted">
-            Weekly outcomes, velocity, and pitch characteristics.
-          </p>
-        </div>
-        {pitchingWeekly.length ? (
+      {pitchingWeekly.length > 0 && (
+        <section className="mt-10" aria-labelledby="pitching-trends-heading">
+          <div className="mb-5">
+            <h2 id="pitching-trends-heading" className="text-xl font-semibold text-fg">
+              Weekly Pitching Trends
+            </h2>
+            <p className="mt-1 text-sm text-fg-muted">
+              Weekly outcomes, velocity, and pitch characteristics.
+            </p>
+          </div>
           <div className="grid gap-4 lg:grid-cols-2">
             <WeeklyMetricChart
               title="Strikeouts"
+              series="pitching"
               data={chartData(pitchingWeekly, "strikeouts")}
-              color="#22d3ee"
               valueFormat="integer"
             />
             <WeeklyMetricChart
               title="Walks"
+              series="pitching"
               data={chartData(pitchingWeekly, "walks")}
-              color="#f59e0b"
               valueFormat="integer"
+              higherIsBetter={false}
             />
             <WeeklyMetricChart
               title="Home Runs Allowed"
+              series="pitching"
               data={chartData(pitchingWeekly, "home_runs_allowed")}
-              color="#f87171"
               valueFormat="integer"
+              higherIsBetter={false}
             />
             <WeeklyMetricChart
               title="Average Pitch Speed"
-              data={chartData(pitchingWeekly, "avg_pitch_speed")}
-              color="#a3e635"
+              series="pitching"
+              data={veloSeries}
+              valueFormat="decimal1"
+              unit="mph"
             />
             <WeeklyMetricChart
               title="Average Spin Rate"
-              data={chartData(pitchingWeekly, "avg_spin_rate")}
-              color="#fb923c"
+              series="pitching"
+              data={chartData(pitchingWeekly, "avg_spin_rate", weeklyLeagueAverage(leaguePitching, "avg_spin_rate"))}
+              valueFormat="integer"
+              unit="rpm"
             />
           </div>
-        ) : (
+        </section>
+      )}
+
+      {!offenseWeekly.length && !pitchingWeekly.length && (
+        <div className="mt-10">
           <EmptyState
-            title="No weekly pitching trends"
-            description="Weekly pitching aggregates are not available for this player."
+            title="No weekly trends"
+            description="Weekly aggregates are not available for this player yet."
           />
-        )}
-      </section>
+        </div>
+      )}
     </div>
   );
 }

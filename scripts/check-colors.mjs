@@ -40,8 +40,20 @@ function walk(dir) {
   return results;
 }
 
+// Quoted hex literals ("#5b9dff"). Chart and brand colors belong in
+// lib/chart-theme.ts / lib/team-colors.ts; these files are the only exceptions
+// (image generation and the browser theme-color meta can't read CSS tokens).
+const HEX_PATTERN = /(?<=["'`])#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?=["'`])/g;
+const HEX_ALLOWED_FILES = new Set(["app/apple-icon.tsx", "app/layout.tsx"]);
+
 const findings = new Map();
 let total = 0;
+
+function record(rel, message) {
+  if (!findings.has(rel)) findings.set(rel, []);
+  findings.get(rel).push(message);
+  total += 1;
+}
 
 for (const dir of SCAN_DIRS) {
   for (const file of walk(join(ROOT, dir))) {
@@ -52,16 +64,19 @@ for (const dir of SCAN_DIRS) {
       for (const match of line.matchAll(PATTERN)) {
         const className = match[0].split(":").pop();
         if (ALLOWED_CLASSES.has(className)) continue;
-        if (!findings.has(rel)) findings.set(rel, []);
-        findings.get(rel).push(`  ${index + 1}: ${match[0]}`);
-        total += 1;
+        record(rel, `  ${index + 1}: ${match[0]}`);
+      }
+      if (!HEX_ALLOWED_FILES.has(rel)) {
+        for (const match of line.matchAll(HEX_PATTERN)) {
+          record(rel, `  ${index + 1}: ${match[0]} (hex literal — use lib/chart-theme.ts)`);
+        }
       }
     });
   }
 }
 
 if (!total) {
-  console.log("check:colors — no raw palette color classes found.");
+  console.log("check:colors — no raw palette color classes or hex literals found.");
   process.exit(0);
 }
 
@@ -72,6 +87,6 @@ for (const file of files) {
   if (STRICT) console.log(hits.join("\n"));
 }
 console.log(
-  `\ncheck:colors — ${total} raw color class(es) in ${files.length} file(s). Use semantic tokens (bg-surface, text-fg-muted, border-border, text-accent, ...).`
+  `\ncheck:colors — ${total} raw color(s) in ${files.length} file(s). Use semantic tokens (bg-surface, text-fg-muted, border-border, text-accent, ...) or lib/chart-theme.ts.`
 );
 process.exit(STRICT ? 1 : 0);
