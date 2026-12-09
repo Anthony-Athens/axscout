@@ -33,23 +33,23 @@ export default function InjuryReportCard({
   injuries: InjuryReportItem[];
 }) {
   return (
-    <article className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+    <article className="rounded-card border border-border bg-surface p-5 shadow-card">
       <div className="flex items-baseline justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-blue-600">
+          <p className="text-xs font-semibold uppercase tracking-wide text-accent">
             {abbreviation} Injuries
           </p>
-          <h3 className="mt-1 text-base font-semibold text-slate-950">
+          <h3 className="mt-1 text-base font-semibold text-fg">
             {teamName}
           </h3>
         </div>
-        <span className="text-sm font-semibold text-slate-500">
+        <span className="text-sm font-semibold text-fg-subtle">
           {injuries.length} active
         </span>
       </div>
 
       {injuries.length ? (
-        <ul className="mt-4 divide-y divide-slate-100 border-t border-slate-200">
+        <ul className="mt-4 divide-y divide-border border-t border-border">
           {injuries.map((injury) => {
             const placed = formatDate(injury.datePlaced);
             return (
@@ -58,24 +58,24 @@ export default function InjuryReportCard({
                   {injury.mlbPlayerId ? (
                     <Link
                       href={`/trends/individual?playerId=${injury.mlbPlayerId}`}
-                      className="font-semibold text-slate-950 hover:text-blue-600"
+                      className="font-semibold text-fg hover:text-accent"
                     >
                       {injury.playerName}
                     </Link>
                   ) : (
-                    <span className="font-semibold text-slate-950">
+                    <span className="font-semibold text-fg">
                       {injury.playerName}
                     </span>
                   )}
-                  <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700">
+                  <span className="rounded-full bg-negative/10 px-2 py-0.5 text-xs font-semibold text-negative ring-1 ring-inset ring-negative/30">
                     {injury.injuredListDesignation ?? injury.status ?? "Injured"}
                   </span>
                 </div>
-                <p className="mt-2 text-sm text-slate-700">
+                <p className="mt-2 text-sm text-fg-muted">
                   {injury.injuryDescription ?? "Injury details unavailable"}
                 </p>
                 {(placed || injury.expectedReturn) && (
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-fg-subtle">
                     {placed ? `Placed ${placed}` : null}
                     {placed && injury.expectedReturn ? " | " : null}
                     {injury.expectedReturn
@@ -88,7 +88,7 @@ export default function InjuryReportCard({
           })}
         </ul>
       ) : (
-        <p className="mt-5 text-sm text-slate-600">
+        <p className="mt-5 text-sm text-fg-muted">
           No active injuries found.
         </p>
       )}

@@ -11,12 +11,12 @@ import {
 
 function ReportBlockPreview({ block }: { block: ReportBlock }) {
   if (block.type === "paragraph") {
-    return <p className="text-sm leading-6 text-slate-700">{block.text}</p>;
+    return <p className="text-sm leading-6 text-fg-muted">{block.text}</p>;
   }
 
   if (block.type === "list") {
     return (
-      <ul className="list-disc space-y-2 pl-5 text-sm leading-6 text-slate-700">
+      <ul className="list-disc space-y-2 pl-5 text-sm leading-6 text-fg-muted">
         {block.items.map((item) => (
           <li key={item}>{item}</li>
         ))}
@@ -25,9 +25,9 @@ function ReportBlockPreview({ block }: { block: ReportBlock }) {
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-200">
+    <div className="overflow-x-auto rounded-lg border border-border">
       <table className="min-w-full border-collapse text-left text-sm">
-        <thead className="bg-slate-50 text-slate-600">
+        <thead className="bg-surface-raised text-fg-subtle">
           <tr>
             {block.headers.map((header) => (
               <th key={header} className="whitespace-nowrap px-3 py-2 font-semibold">
@@ -36,13 +36,13 @@ function ReportBlockPreview({ block }: { block: ReportBlock }) {
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody className="divide-y divide-border">
           {block.rows.map((row, rowIndex) => (
             <tr key={`${row.join("-")}-${rowIndex}`}>
               {row.map((cell, cellIndex) => (
                 <td
                   key={`${cell}-${cellIndex}`}
-                  className="whitespace-nowrap px-3 py-2 text-slate-800"
+                  className="whitespace-nowrap px-3 py-2 tabular-nums text-fg-muted"
                 >
                   {cell}
                 </td>
@@ -106,55 +106,55 @@ export default function ExportableScoutingReport({
 
   return (
     <section className="mt-8" aria-labelledby="export-report-heading">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-5">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border pb-5">
         <div>
           <div className="flex items-center gap-2">
             <h2
               id="export-report-heading"
-              className="text-xl font-semibold text-slate-900"
+              className="text-xl font-semibold text-fg"
             >
               Exportable Scouting Report
             </h2>
-            <span className="rounded-full bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-700">
+            <span className="rounded-full bg-accent/10 px-2 py-1 text-xs font-semibold text-accent ring-1 ring-inset ring-accent/30">
               Beta
             </span>
           </div>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-fg-muted">
             Deterministic matchup analysis generated from the data above.
           </p>
         </div>
         <button
           type="button"
           onClick={generateReport}
-          className="rounded-lg bg-blue-600 px-5 py-3 font-semibold text-white hover:bg-blue-700"
+          className="rounded-lg bg-accent-strong px-5 py-3 font-semibold text-white transition-colors hover:bg-accent-strong-hover"
         >
           Generate Report
         </button>
       </div>
 
       {report && (
-        <div className="mt-6 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-5 py-4">
-            <p className="font-semibold text-slate-950">Report Preview</p>
+        <div className="mt-6 overflow-hidden rounded-card border border-border bg-surface shadow-card">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface-raised px-5 py-4">
+            <p className="font-semibold text-fg">Report Preview</p>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => copyReport("Markdown", report.markdown)}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:border-blue-500 hover:text-blue-700"
+                className="rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm font-medium text-fg-muted transition-colors hover:border-accent/60 hover:text-fg"
               >
                 Copy Markdown
               </button>
               <button
                 type="button"
                 onClick={() => copyReport("HTML", report.html)}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:border-blue-500 hover:text-blue-700"
+                className="rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm font-medium text-fg-muted transition-colors hover:border-accent/60 hover:text-fg"
               >
                 Copy HTML
               </button>
               <button
                 type="button"
                 onClick={() => copyReport("Plain text", report.plainText)}
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:border-blue-500 hover:text-blue-700"
+                className="rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm font-medium text-fg-muted transition-colors hover:border-accent/60 hover:text-fg"
               >
                 Copy Plain Text
               </button>
@@ -162,20 +162,20 @@ export default function ExportableScoutingReport({
           </div>
 
           <article className="px-5 py-6 sm:px-7">
-            <h2 className="text-2xl font-bold text-slate-950">{report.title}</h2>
+            <h2 className="text-2xl font-bold text-fg">{report.title}</h2>
             {report.staleWarning && (
               <div
                 role="status"
-                className="mt-5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900"
+                className="mt-5 rounded-lg border border-warning/30 bg-warning/10 px-4 py-3 text-sm font-medium text-warning"
               >
                 {report.staleWarning}
               </div>
             )}
 
-            <div className="mt-6 divide-y divide-slate-200">
+            <div className="mt-6 divide-y divide-border">
               {report.sections.map((section) => (
                 <section key={section.heading} className="py-6 first:pt-0">
-                  <h3 className="text-lg font-semibold text-slate-900">
+                  <h3 className="text-lg font-semibold text-fg">
                     {section.heading}
                   </h3>
                   <div className="mt-3 space-y-4">
@@ -193,7 +193,7 @@ export default function ExportableScoutingReport({
         </div>
       )}
 
-      <p aria-live="polite" className="mt-3 min-h-5 text-sm text-slate-600">
+      <p aria-live="polite" className="mt-3 min-h-5 text-sm text-fg-muted">
         {copyStatus}
       </p>
     </section>

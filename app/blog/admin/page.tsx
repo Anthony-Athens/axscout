@@ -49,7 +49,7 @@ export default async function BlogAdminPage() {
         />
         <Link
           href="/blog/admin/new"
-          className="rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-700"
+          className="rounded-lg bg-accent-strong px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-accent-strong-hover"
         >
           New Post
         </Link>
@@ -59,7 +59,7 @@ export default async function BlogAdminPage() {
         {posts.length ? (
           <div className="overflow-x-auto">
             <table className="min-w-[760px] w-full border-collapse text-left text-sm">
-              <thead className="border-b border-slate-200 text-slate-600">
+              <thead className="border-b border-border text-fg-muted">
                 <tr>
                   {[
                     "Title",
@@ -79,14 +79,14 @@ export default async function BlogAdminPage() {
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-border">
                 {posts.map((post) => (
                   <tr key={post.id}>
                     <td className="px-4 py-4 pl-0">
-                      <p className="font-semibold text-slate-950">
+                      <p className="font-semibold text-fg">
                         {post.title}
                       </p>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="mt-1 text-xs text-fg-subtle">
                         /blog/{post.slug}
                       </p>
                     </td>
@@ -94,26 +94,26 @@ export default async function BlogAdminPage() {
                       <span
                         className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${
                           post.status === "published"
-                            ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
-                            : "bg-slate-100 text-slate-700 ring-1 ring-slate-200"
+                            ? "bg-positive/10 text-positive ring-1 ring-positive/30"
+                            : "bg-surface-raised text-fg-muted ring-1 ring-border-strong"
                         }`}
                       >
                         {post.status}
                       </span>
                     </td>
-                    <td className="whitespace-nowrap px-4 py-4 text-slate-600">
+                    <td className="whitespace-nowrap px-4 py-4 text-fg-muted">
                       {formatDate(post.created_at)}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-4 text-slate-600">
+                    <td className="whitespace-nowrap px-4 py-4 text-fg-muted">
                       {formatDate(post.published_at)}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-4 text-slate-600">
+                    <td className="whitespace-nowrap px-4 py-4 text-fg-muted">
                       {formatDate(post.updated_at)}
                     </td>
                     <td className="px-4 py-4 pr-0 text-right">
                       <Link
                         href={`/blog/admin/${post.id}/edit`}
-                        className="font-semibold text-blue-700 hover:text-blue-800"
+                        className="font-semibold text-accent hover:text-fg"
                       >
                         Edit
                       </Link>
@@ -125,8 +125,8 @@ export default async function BlogAdminPage() {
           </div>
         ) : (
           <div className="py-8 text-center">
-            <h2 className="font-semibold text-slate-900">No posts yet.</h2>
-            <p className="mt-2 text-sm text-slate-600">
+            <h2 className="font-semibold text-fg">No posts yet.</h2>
+            <p className="mt-2 text-sm text-fg-muted">
               Start with a draft and publish when the article is ready.
             </p>
           </div>

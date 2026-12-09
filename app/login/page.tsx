@@ -29,7 +29,7 @@ export default async function LoginPage({
         {params.confirmed === "true" && (
           <p
             role="status"
-            className="mb-5 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"
+            className="mb-5 rounded-lg border border-positive/30 bg-positive/10 px-4 py-3 text-sm text-positive"
           >
             Email confirmed. You can now log in.
           </p>
@@ -37,13 +37,13 @@ export default async function LoginPage({
         {params.message && (
           <p
             role="status"
-            className="mb-5 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"
+            className="mb-5 rounded-lg border border-positive/30 bg-positive/10 px-4 py-3 text-sm text-positive"
           >
             {params.message}
           </p>
         )}
         {errorMessage && (
-          <p role="alert" className="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <p role="alert" className="mb-5 rounded-lg border border-negative/30 bg-negative/10 px-4 py-3 text-sm text-negative">
             {errorMessage}
           </p>
         )}

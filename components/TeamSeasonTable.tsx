@@ -1,3 +1,5 @@
+import { cn } from "@/lib/cn";
+
 type TeamSeasonRow = {
   team_abbreviation: string;
   games_played: number;
@@ -9,6 +11,8 @@ type TeamSeasonRow = {
   run_differential: number;
 };
 
+const headings = ["GP", "W", "L", "Win %", "RS", "RA", "Diff"];
+
 export default function TeamSeasonTable({
   rows,
 }: {
@@ -17,31 +21,40 @@ export default function TeamSeasonTable({
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
-        <thead className="border-b border-slate-200 text-slate-600">
+        <thead className="border-b border-border-strong text-xs uppercase tracking-wide text-fg-subtle">
           <tr>
-            <th className="py-3">Team</th>
-            <th className="py-3">GP</th>
-            <th className="py-3">W</th>
-            <th className="py-3">L</th>
-            <th className="py-3">Win %</th>
-            <th className="py-3">RS</th>
-            <th className="py-3">RA</th>
-            <th className="py-3">Diff</th>
+            <th scope="col" className="py-3 pr-4 font-semibold">Team</th>
+            {headings.map((heading) => (
+              <th key={heading} scope="col" className="py-3 pl-4 text-right font-semibold">
+                {heading}
+              </th>
+            ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody className="divide-y divide-border tabular-nums">
           {rows.map((row) => (
-            <tr key={row.team_abbreviation} className="border-b border-slate-900">
-              <td className="py-3 font-semibold text-slate-950">{row.team_abbreviation}</td>
-              <td className="py-3 text-slate-800">{row.games_played}</td>
-              <td className="py-3 text-slate-800">{row.wins}</td>
-              <td className="py-3 text-slate-800">{row.losses}</td>
-              <td className="py-3 text-slate-800">
+            <tr key={row.team_abbreviation} className="transition-colors hover:bg-surface-raised/60">
+              <td className="py-3 pr-4 font-semibold text-fg">{row.team_abbreviation}</td>
+              <td className="py-3 pl-4 text-right text-fg-muted">{row.games_played}</td>
+              <td className="py-3 pl-4 text-right text-fg-muted">{row.wins}</td>
+              <td className="py-3 pl-4 text-right text-fg-muted">{row.losses}</td>
+              <td className="py-3 pl-4 text-right font-medium text-fg">
                 {row.winning_percentage ?? "--"}
               </td>
-              <td className="py-3 text-slate-800">{row.runs_scored}</td>
-              <td className="py-3 text-slate-800">{row.runs_allowed}</td>
-              <td className="py-3 text-slate-800">{row.run_differential}</td>
+              <td className="py-3 pl-4 text-right text-fg-muted">{row.runs_scored}</td>
+              <td className="py-3 pl-4 text-right text-fg-muted">{row.runs_allowed}</td>
+              <td
+                className={cn(
+                  "py-3 pl-4 text-right font-semibold",
+                  row.run_differential > 0
+                    ? "text-positive"
+                    : row.run_differential < 0
+                      ? "text-negative"
+                      : "text-fg-muted"
+                )}
+              >
+                {row.run_differential > 0 ? `+${row.run_differential}` : row.run_differential}
+              </td>
             </tr>
           ))}
         </tbody>

@@ -114,9 +114,9 @@ function FeatureCard({
   description: string;
 }) {
   return (
-    <article className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-      <h3 className="text-base font-semibold text-slate-900">{title}</h3>
-      <p className="mt-2 text-sm leading-6 text-slate-600">{description}</p>
+    <article className="rounded-lg border border-border bg-surface p-5 shadow-sm">
+      <h3 className="text-base font-semibold text-fg">{title}</h3>
+      <p className="mt-2 text-sm leading-6 text-fg-muted">{description}</p>
     </article>
   );
 }
@@ -127,7 +127,7 @@ function PillList({ items }: { items: string[] }) {
       {items.map((item) => (
         <li
           key={item}
-          className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 shadow-sm"
+          className="rounded-lg border border-border bg-surface px-4 py-3 text-sm text-fg-muted shadow-sm"
         >
           {item}
         </li>
@@ -140,7 +140,7 @@ export default function Home() {
   return (
     <div className="space-y-10">
       <JsonLd data={structuredData} />
-      <section className="rounded-xl border border-slate-200 bg-white px-6 py-10 shadow-sm sm:px-8 lg:px-10">
+      <section className="rounded-xl border border-border bg-surface px-6 py-10 shadow-sm sm:px-8 lg:px-10">
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1.3fr)_minmax(320px,0.7fr)] lg:items-center">
           <div>
             <PageHeader
@@ -152,19 +152,19 @@ export default function Home() {
             <div className="flex flex-col gap-3 sm:flex-row">
               <Link
                 href="/dashboard"
-                className="rounded-lg bg-blue-600 px-5 py-3 text-center font-semibold text-white transition hover:bg-blue-700"
+                className="rounded-lg bg-accent-strong px-5 py-3 text-center font-semibold text-white transition hover:bg-accent-strong-hover"
               >
                 View Dashboard
               </Link>
               <Link
                 href="/trends/team"
-                className="rounded-lg border border-slate-300 px-5 py-3 text-center font-semibold text-slate-700 transition hover:border-blue-500 hover:text-blue-700"
+                className="rounded-lg border border-border-strong px-5 py-3 text-center font-semibold text-fg-muted transition hover:border-accent/60 hover:text-fg"
               >
                 Explore Team Trends
               </Link>
               <Link
                 href="/scouting-report"
-                className="rounded-lg border border-slate-300 px-5 py-3 text-center font-semibold text-slate-700 transition hover:border-blue-500 hover:text-blue-700"
+                className="rounded-lg border border-border-strong px-5 py-3 text-center font-semibold text-fg-muted transition hover:border-accent/60 hover:text-fg"
               >
                 Build Scouting Report
               </Link>
@@ -213,10 +213,10 @@ export default function Home() {
 
       <section aria-labelledby="capabilities-heading" className="space-y-5">
         <div>
-          <h2 id="capabilities-heading" className="text-xl font-semibold text-slate-900">
+          <h2 id="capabilities-heading" className="text-xl font-semibold text-fg">
             Core Capabilities
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-fg-muted">
             The main workflows available across the AXScout beta.
           </p>
         </div>
@@ -254,13 +254,13 @@ export default function Home() {
         </DashboardGrid>
       </SectionCard>
 
-      <section className="rounded-xl border border-blue-200 bg-blue-50 p-6 sm:p-8">
+      <section className="rounded-xl border border-accent/30 bg-accent/10 p-6 sm:p-8">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h2 className="text-2xl font-semibold text-slate-950">
+            <h2 className="text-2xl font-semibold text-fg">
               Start exploring AXScout.
             </h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-700">
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-fg-muted">
               Open the public dashboard, inspect team trends, or build a matchup
               scouting report from the current analytics warehouse.
             </p>
@@ -268,13 +268,13 @@ export default function Home() {
           <div className="flex flex-col gap-3 sm:flex-row">
             <Link
               href="/dashboard"
-              className="rounded-lg bg-blue-600 px-5 py-3 text-center font-semibold text-white transition hover:bg-blue-700"
+              className="rounded-lg bg-accent-strong px-5 py-3 text-center font-semibold text-white transition hover:bg-accent-strong-hover"
             >
               View Dashboard
             </Link>
             <Link
               href="/scouting-report"
-              className="rounded-lg border border-blue-300 px-5 py-3 text-center font-semibold text-blue-700 transition hover:bg-blue-100"
+              className="rounded-lg border border-accent/40 px-5 py-3 text-center font-semibold text-accent transition hover:bg-accent/15"
             >
               Build Scouting Report
             </Link>

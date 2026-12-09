@@ -1,6 +1,7 @@
 import Link from "next/link";
 
-import { logout } from "@/app/auth/actions";
+import AxMark from "@/components/brand/AxMark";
+import NavMenu from "@/components/nav/NavMenu";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function Navbar() {
@@ -9,51 +10,28 @@ export default async function Navbar() {
     data: { user },
   } = await supabase.auth.getUser();
 
+  const fullName =
+    typeof user?.user_metadata?.full_name === "string" ? user.user_metadata.full_name.trim() : "";
+  const label = fullName || user?.email || "Your account";
+  const navUser = user ? { initial: label.charAt(0).toUpperCase() || "A", label } : null;
+
   return (
-    <header className="border-b border-slate-200 bg-white text-slate-900">
-      <nav className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-4">
-        <Link href="/" className="text-xl font-bold tracking-tight">
-          AXScout
+    <header className="sticky top-0 z-40 border-b border-border bg-bg/85 backdrop-blur supports-[backdrop-filter]:bg-bg/70">
+      <nav
+        aria-label="Main"
+        className="relative mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6"
+      >
+        <Link
+          href="/"
+          className="flex shrink-0 items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <AxMark className="h-8 w-8" />
+          <span className="text-lg font-bold tracking-tight text-fg">
+            AX<span className="text-accent">Scout</span>
+          </span>
         </Link>
 
-        <div className="flex flex-wrap items-center gap-4 text-sm text-slate-700">
-          <Link href="/dashboard" className="hover:text-blue-600">Dashboard</Link>
-          <Link href="/trends/team" className="hover:text-blue-600">Team Trends</Link>
-          <Link href="/trends/individual" className="hover:text-blue-600">Player Trends</Link>
-          <Link href="/scouting-report" className="hover:text-blue-600">Scouting Report</Link>
-          <Link href="/predictions" className="hover:text-blue-600">Predictions</Link>
-          <Link href="/matchups" className="hover:text-blue-600">Matchups</Link>
-          <Link href="/pitchers" className="hover:text-blue-600">Pitcher Archetypes</Link>
-          <Link href="/blog" className="hover:text-blue-600">Blog</Link>
-          <Link href="/contact" className="hover:text-blue-600">Contact</Link>
-
-          <span className="hidden h-5 w-px bg-slate-200 sm:block" aria-hidden="true" />
-          <span className="text-xs font-semibold uppercase text-slate-500">
-            {user ? "Logged In" : "Logged Out"}
-          </span>
-
-          {user ? (
-            <>
-              <Link href="/profile" className="text-blue-600 hover:text-blue-700">
-                Profile
-              </Link>
-              <form action={logout}>
-                <button type="submit" className="text-blue-600 hover:text-blue-700">
-                  Logout
-                </button>
-              </form>
-            </>
-          ) : (
-            <>
-              <Link href="/login" className="text-blue-600 hover:text-blue-700">
-                Login
-              </Link>
-              <Link href="/signup" className="text-blue-600 hover:text-blue-700">
-                Sign Up
-              </Link>
-            </>
-          )}
-        </div>
+        <NavMenu user={navUser} />
       </nav>
     </header>
   );

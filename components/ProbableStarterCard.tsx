@@ -39,23 +39,23 @@ export default function ProbableStarterCard({
   starters: ProbableStarter[];
 }) {
   return (
-    <article className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+    <article className="rounded-card border border-border bg-surface p-5 shadow-card">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-blue-600">
+          <p className="text-xs font-semibold uppercase tracking-wide text-accent">
             {side}
           </p>
-          <h3 className="mt-1 text-base font-semibold text-slate-950">
+          <h3 className="mt-1 text-base font-semibold text-fg">
             {teamName}
           </h3>
         </div>
-        <span className="text-sm font-semibold text-slate-500">
+        <span className="text-sm font-semibold text-fg-subtle">
           {abbreviation}
         </span>
       </div>
 
       {starters.length > 0 ? (
-        <div className="mt-5 divide-y divide-slate-100 border-t border-slate-200">
+        <div className="mt-5 divide-y divide-border border-t border-border">
           {starters.map((pitcher) => (
             <div
               key={pitcher.mlbGamePk}
@@ -63,7 +63,7 @@ export default function ProbableStarterCard({
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-xs font-medium text-slate-500">
+                  <p className="text-xs font-medium text-fg-subtle">
                     {formatGameDate(pitcher.gameDate)} · {pitcher.isHome ? "vs" : "at"}{" "}
                     {pitcher.opponentAbbreviation}
                   </p>
@@ -71,12 +71,12 @@ export default function ProbableStarterCard({
                     {pitcher.fullName && pitcher.mlbPlayerId ? (
                       <Link
                         href={`/trends/individual?playerId=${pitcher.mlbPlayerId}`}
-                        className="font-semibold text-slate-950 hover:text-blue-600"
+                        className="font-semibold text-fg hover:text-accent"
                       >
                         {pitcher.fullName}
                       </Link>
                     ) : (
-                      <p className="font-semibold text-slate-950">
+                      <p className="font-semibold text-fg">
                         {pitcher.fullName ?? "Not announced"}
                       </p>
                     )}
@@ -84,27 +84,27 @@ export default function ProbableStarterCard({
                   </div>
                 </div>
                 {pitcher.throws && (
-                  <span className="text-xs font-medium text-slate-500">
+                  <span className="text-xs font-medium text-fg-subtle">
                     Throws {pitcher.throws}
                   </span>
                 )}
               </div>
               <dl className="mt-3 grid grid-cols-3 gap-3">
                 <div>
-                  <dt className="text-xs font-medium text-slate-500">ERA</dt>
-                  <dd className="mt-1 text-sm font-semibold text-slate-950">
+                  <dt className="text-xs font-medium text-fg-subtle">ERA</dt>
+                  <dd className="mt-1 text-sm font-semibold tabular-nums text-fg">
                     {formatRate(pitcher.era)}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs font-medium text-slate-500">WHIP</dt>
-                  <dd className="mt-1 text-sm font-semibold text-slate-950">
+                  <dt className="text-xs font-medium text-fg-subtle">WHIP</dt>
+                  <dd className="mt-1 text-sm font-semibold tabular-nums text-fg">
                     {formatRate(pitcher.whip)}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs font-medium text-slate-500">K</dt>
-                  <dd className="mt-1 text-sm font-semibold text-slate-950">
+                  <dt className="text-xs font-medium text-fg-subtle">K</dt>
+                  <dd className="mt-1 text-sm font-semibold tabular-nums text-fg">
                     {pitcher.strikeouts ?? "--"}
                   </dd>
                 </div>
@@ -113,7 +113,7 @@ export default function ProbableStarterCard({
           ))}
         </div>
       ) : (
-        <p className="mt-5 text-sm text-slate-600">No upcoming games found</p>
+        <p className="mt-5 text-sm text-fg-muted">No upcoming games found</p>
       )}
     </article>
   );

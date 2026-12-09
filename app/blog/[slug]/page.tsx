@@ -97,24 +97,24 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
       <JsonLd data={structuredData} />
       <Link
         href="/blog"
-        className="text-sm font-semibold text-blue-700 hover:text-blue-800"
+        className="text-sm font-semibold text-accent hover:text-fg"
       >
         Back to Blog
       </Link>
 
-      <header className="mt-8 border-b border-slate-200 pb-8">
-        <p className="text-sm font-semibold uppercase tracking-wide text-blue-600">
+      <header className="mt-8 border-b border-border pb-8">
+        <p className="text-sm font-semibold uppercase tracking-wide text-accent">
           AXScout Analysis
         </p>
-        <h1 className="mt-3 text-4xl font-extrabold tracking-tight text-slate-950 md:text-5xl">
+        <h1 className="mt-3 text-4xl font-extrabold tracking-tight text-fg md:text-5xl">
           {post.title}
         </h1>
         {post.subtitle ? (
-          <p className="mt-5 text-xl leading-8 text-slate-600">
+          <p className="mt-5 text-xl leading-8 text-fg-muted">
             {post.subtitle}
           </p>
         ) : null}
-        <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-slate-500">
+        <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-fg-subtle">
           <span>By {post.author_name ?? "AXScout"}</span>
           <span aria-hidden="true">|</span>
           <time dateTime={post.published_at ?? undefined}>
@@ -126,7 +126,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
             {post.tags.map((tag) => (
               <li
                 key={tag}
-                className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700"
+                className="rounded-full bg-accent/10 px-3 py-1 text-xs font-semibold text-accent ring-1 ring-inset ring-accent/30"
               >
                 {tag}
               </li>
@@ -141,7 +141,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
         <img
           src={post.cover_image_url}
           alt={`${post.title} cover`}
-          className="mt-8 aspect-[16/9] w-full rounded-lg border border-slate-200 object-cover shadow-sm"
+          className="mt-8 aspect-[16/9] w-full rounded-lg border border-border object-cover"
         />
       ) : null}
 

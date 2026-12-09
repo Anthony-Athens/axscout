@@ -1,19 +1,93 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #020617;
+/*
+ * AXScout design tokens (dark-first).
+ * Use the semantic utilities these generate (bg-surface, text-fg-muted,
+ * border-border, text-accent, ...) instead of raw Tailwind palette colors.
+ * See docs/dark-mode-redesign-plan.md for the palette rationale and contrast.
+ */
+@theme {
+  /* Surfaces */
+  --color-bg: #0b1018;
+  --color-surface: #121925;
+  --color-surface-raised: #1a2332;
+
+  /* Lines */
+  --color-border: #243044;
+  --color-border-strong: #33415a;
+
+  /* Text */
+  --color-fg: #e7ecf3;
+  --color-fg-muted: #a3aebf;
+  --color-fg-subtle: #7a8699;
+
+  /* Brand */
+  --color-accent: #5b9dff;
+  --color-accent-strong: #2f6feb;
+  --color-accent-strong-hover: #2560d6;
+  --color-highlight: #ffb547;
+
+  /* Status (always pair with a label or icon) */
+  --color-positive: #34d399;
+  --color-negative: #f87171;
+  --color-warning: #fbbf24;
+
+  /* Categorical chart palette, ordered for separation on surface */
+  --color-chart-1: #5b9dff;
+  --color-chart-2: #ffb547;
+  --color-chart-3: #34d399;
+  --color-chart-4: #f472b6;
+  --color-chart-5: #a78bfa;
+  --color-chart-6: #22d3ee;
+  --color-chart-7: #fb923c;
+  --color-chart-8: #94a3b8;
+
+  /* Shape */
+  --radius-card: 0.875rem;
+  --shadow-card: inset 0 1px 0 0 rgb(255 255 255 / 0.04), 0 1px 2px 0 rgb(0 0 0 / 0.4);
+  --shadow-popover: 0 12px 32px -8px rgb(0 0 0 / 0.6), 0 0 0 1px var(--color-border);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
+html {
+  color-scheme: dark;
+  background-color: var(--color-bg);
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--color-bg);
+  color: var(--color-fg);
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--color-accent) 35%, transparent);
+  color: var(--color-fg);
+}
+
+/* Keep browser autofill from painting inputs light. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+  -webkit-text-fill-color: var(--color-fg);
+  -webkit-box-shadow: 0 0 0 1000px var(--color-surface-raised) inset;
+  caret-color: var(--color-fg);
+  transition: background-color 9999s ease-out 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
