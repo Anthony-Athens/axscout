@@ -1,7 +1,7 @@
 # Dark Mode & Visual Cleanup — Sprint Plan
 
-Status: approved 2026-12-09. **Sprints 1–2 complete; the site is fully dark and
-ready to deploy** (see the progress log at the end of this doc). Six one-week
+Status: approved 2026-12-09. **Sprints 1–4 complete** (see the progress log at
+the end of this doc). Six one-week
 sprints. Scope is look and feel only;
 data, queries, and prediction logic are out of scope unless a visual change needs
 a field that already exists.
@@ -340,6 +340,111 @@ Notes for Sprint 2:
 
 Not yet verified: the site has not been checked visually in a browser at 390px
 and 1440px. Do this before deploying.
+
+### Sprint 3 — done 2026-12-09
+
+- **Team identity:**
+  - `lib/team-colors.ts` holds each club's primary and secondary colors,
+    league, and division, plus aliases (`AZ`, `OAK`, `WSN`, ...).
+  - `components/ui/TeamChip.tsx` (`TeamChip`, `TeamDot`) draws a two-tone dot,
+    so navy-primary clubs still show on dark.
+  - Chips are used on predictions, the dashboard (slate, season table, My
+    Teams), and Team Trends recent games. Matchups, pitchers, and the scouting
+    report get chips in Sprint 5.
+- **Predictions** (`components/predictions/`):
+  - `PredictionCard`: `AWY @ HOM` chips, first pitch (ET), starters, the
+    AXScout Lean in `highlight`, a confidence `Badge`, and a split
+    win-probability bar (`WinProbabilityBar`).
+  - Market row: moneylines with **no-vig implied probability** and the model
+    edge in points. This is computed in `lib/predictions.ts` from existing
+    fields.
+  - A collapsible "Why this lean" holds the explanation, edge summary, and
+    archetype context.
+  - Cards sit 1/2/3 per row. A **Cards | Table** toggle (`?view=table`) shows
+    a compact `DataTable` (`PredictionTable`) that scrolls inside its card.
+  - The two performance sections are merged (`PredictionPerformance`):
+    - a summary strip;
+    - High/Medium/Low `Stat` tiles with "x of n correct", a progress bar, and
+      a small-sample warning under 30 games;
+    - a compact recent-results list with ✓/✗ badges.
+  - The disclaimer is now a slim `warning` banner.
+- **Dashboard:**
+  - Hero strip: last refresh (relative time plus a pulsing "live" dot when
+    under 24h), tracked games, real model accuracy (two `count` queries on
+    `prediction_results`, linked to /predictions), and favorites.
+  - Today's Games moved directly under the hero. It shows game chips with
+    status badges, scores, and probable starters: a snap-scrolling row on
+    phones and a 2–4 column grid from `md`.
+  - Season table (`TeamSeasonTable`, now a client component):
+    - league/division tab filter (MLB, AL, NL, six divisions) using the
+      static map;
+    - sticky header inside a height-limited scroll box;
+    - team chips that link to Team Trends;
+    - `.xxx` win %.
+  - Order: hero → today → My Teams → standings → favorite picker.
+
+### Sprint 4 — done 2026-12-09
+
+- **Chart system:**
+  - `lib/chart-theme.ts` now also exports:
+    - `SERIES_COLORS` (offense = blue `chart-1`, pitching = orange `chart-7`,
+      reference = `fg-subtle`). Blue and orange stay separable for red-green
+      color blindness.
+    - Shared `axisProps`, `gridProps`, `referenceLineProps`, and
+      `tooltipCursor`.
+    - `TOUCH_TARGET_RADIUS`.
+  - Matching `--color-series-offense` / `--color-series-pitching` tokens are
+    in `globals.css`.
+  - New `components/charts/ChartTooltip.tsx` is used by every chart.
+- **`WeeklyMetricChart` ported to Recharts:**
+  - It takes `series: "offense" | "pitching"` instead of a color, so the nine
+    ad-hoc colors are gone.
+  - Headline value with unit.
+  - ▲/▼ delta vs. the previous week, colored by `higherIsBetter` (ERA, WHIP,
+    walks, and HR allowed are inverted).
+  - Dashed league-average line plus a "Lg" value.
+  - Larger active dots for touch.
+- **League averages:** for each charted week, the mean across all teams from
+  `agg_team_offense_weekly` / `agg_team_pitching_weekly`. Player charts show
+  the reference only for rate stats (AVG, OPS, EV, velo, spin). Counting stats
+  have no fair player-level reference.
+- **Team Trends:**
+  - The 18 StatCards became three `MetricPanel`s:
+    - Record: lead record, run differential, last-14 record, diff per game,
+      RS/RA;
+    - Offense: lead OPS, AVG, HR, runs per game, exit velocity;
+    - Pitching: lead ERA, WHIP, K, runs allowed per game, velo, spin.
+  - Each metric shows its MLB rank ("8th of 30"; lower is better for ERA,
+    WHIP, and RA). Runs per game, runs allowed per game, diff per game, and
+    win % also show a last-14-vs-season delta.
+  - The team picker sits in a sticky sub-header under the navbar.
+- **Player Trends:**
+  - Player header card: name, team chip, position, and B/T handedness, with
+    the search built in.
+  - Offense and pitching panels: OPS and pitch speed show the last week vs.
+    the season.
+  - Empty sections are hidden rather than shown as stacked empty states.
+- **Pitcher map:**
+  - Custom dark legend chips with counts. Hovering or focusing one dims the
+    other archetypes; clicking pins the highlight.
+  - Each point has a 14px invisible hit area.
+  - Taller on desktop, shorter on phones.
+- **Pitcher arsenal charts** use the shared tooltip, axis, and grid styles.
+  Pitch-type colors are still by index until Sprint 5.
+- **Guardrail:** `check:colors` now also fails on quoted hex literals in
+  `app/` and `components/`. Only `app/apple-icon.tsx` and the `themeColor` in
+  `app/layout.tsx` are allowed.
+
+Follow-ups and not yet verified:
+
+- No browser pass yet at 390px or 1440px for these pages. In particular,
+  check that the predictions cards have no horizontal scroll at 390px and that
+  the sticky Team Trends sub-header doesn't overlap the navbar on iOS Safari.
+- Player league ranks are not shown. They need a qualified-player threshold
+  (for example, PA ≥ 3.1 × team games), which is a product decision.
+- `components/TodaysGamesTable.tsx` keeps its file name but now renders
+  chips, not a table. `DashboardGrid` and `StatCard` are no longer used by
+  these pages but remain for other routes.
 
 ## Later (not scheduled)
 

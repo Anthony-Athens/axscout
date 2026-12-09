@@ -1,3 +1,5 @@
+import TeamChip from "@/components/ui/TeamChip";
+
 export type RecentTeamGame = {
   mlb_game_pk: number;
   game_date: string;
@@ -56,8 +58,8 @@ export default function RecentTeamGamesTable({
               <td className="py-3 pr-4 tabular-nums text-fg-muted">
                 {formatGameDate(game.game_date)}
               </td>
-              <td className="py-3 pr-4 font-semibold text-fg">
-                {game.opponent_abbreviation}
+              <td className="py-3 pr-4">
+                <TeamChip abbreviation={game.opponent_abbreviation} bare />
               </td>
               <td className="py-3 pr-4 tabular-nums text-fg-muted">
                 {game.is_home ? "Home" : "Away"}
@@ -71,7 +73,15 @@ export default function RecentTeamGamesTable({
               <td className="py-3 pr-4 tabular-nums text-fg-muted">
                 {game.runs_allowed ?? "--"}
               </td>
-              <td className="py-3 tabular-nums text-fg-muted">
+              <td
+                className={`py-3 font-semibold tabular-nums ${
+                  (game.run_differential ?? 0) > 0
+                    ? "text-positive"
+                    : (game.run_differential ?? 0) < 0
+                      ? "text-negative"
+                      : "text-fg-muted"
+                }`}
+              >
                 {formatDifferential(game.run_differential)}
               </td>
             </tr>

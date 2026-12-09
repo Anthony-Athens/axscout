@@ -1,3 +1,4 @@
+import TeamChip from "@/components/ui/TeamChip";
 import { cn } from "@/lib/cn";
 
 type FavoriteTeamRow = {
@@ -67,11 +68,11 @@ export default function FavoriteTeamsOverview({
             key={team.team_abbreviation}
             className="rounded-card border border-border bg-surface-raised/50 p-5"
           >
-            <div className="flex items-center justify-between">
-              <h3 className="text-xl font-bold tracking-tight text-fg">
-                {team.team_abbreviation}
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="min-w-0">
+                <TeamChip abbreviation={team.team_abbreviation} size="lg" bare showName />
               </h3>
-              <span className="text-sm font-semibold tabular-nums text-fg-muted">
+              <span className="shrink-0 text-sm font-semibold tabular-nums text-fg-muted">
                 {team.wins}-{team.losses}
               </span>
             </div>

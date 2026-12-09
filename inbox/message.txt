@@ -1,0 +1,24 @@
+!claude "I've written a six-sprint plan, one week each, in docs/dark-mode-redesign-plan.md. It covers only look and feel, and no site code changed.
+
+Assumptions I made (easy to change before Sprint 1):
+
+Dark only at launch. The colors live in one shared set of named theme colors, so a light theme can come back later as a toggle.
+The whole site switches to dark at once, at the end of Sprint 2. A half-light, half-dark site looks broken, so Sprint 1 work shouldn't be deployed on its own.
+Exported scouting reports stay light, because they get pasted into emails and documents.
+The palette is a deep navy background, a bright blue accent, and one warm amber used only for "AXScout Lean" callouts. I estimated the contrast ratios by hand because I couldn't run a script here, so checking them is the first task in Sprint 1.
+The sprints:
+
+1. Foundation: the theme colors, reusable building blocks (buttons, badges, cards, inputs, tables, stat tiles), and a rebuilt navbar with a mobile menu, grouped links and an account menu. It also adds light-on-dark Ax icons, since the current favicon is black on white. A small check script will flag any page that still uses the old hard-coded colors.
+2. The switch: converts every page to the dark theme in one pass, using a lookup table of old colors to new ones (about 514 uses across 57 files), and fixes the charts so they read correctly on dark. This is the release sprint.
+3. Predictions and Dashboard:
+The 1,750px-wide predictions table becomes game cards with a win-probability bar, confidence badge and the lean highlighted.
+Team-color chips appear wherever a team is named.
+The dashboard shows today's slate and the real model accuracy at the top.
+4. Charts and Trends:
+One shared chart style; colors carry meaning (offense versus pitching) instead of nine unrelated colors.
+League-average reference lines and week-over-week changes.
+Team Trends' 18 identical stat boxes become three grouped panels with league ranks.
+
+"
+
+Sprints one and two above are completed.  Let's continue with sprints 3 and 4
