@@ -1,24 +1,32 @@
-!claude "I've written a six-sprint plan, one week each, in docs/dark-mode-redesign-plan.md. It covers only look and feel, and no site code changed.
-
-Assumptions I made (easy to change before Sprint 1):
-
-Dark only at launch. The colors live in one shared set of named theme colors, so a light theme can come back later as a toggle.
-The whole site switches to dark at once, at the end of Sprint 2. A half-light, half-dark site looks broken, so Sprint 1 work shouldn't be deployed on its own.
-Exported scouting reports stay light, because they get pasted into emails and documents.
-The palette is a deep navy background, a bright blue accent, and one warm amber used only for "AXScout Lean" callouts. I estimated the contrast ratios by hand because I couldn't run a script here, so checking them is the first task in Sprint 1.
-The sprints:
-
-1. Foundation: the theme colors, reusable building blocks (buttons, badges, cards, inputs, tables, stat tiles), and a rebuilt navbar with a mobile menu, grouped links and an account menu. It also adds light-on-dark Ax icons, since the current favicon is black on white. A small check script will flag any page that still uses the old hard-coded colors.
-2. The switch: converts every page to the dark theme in one pass, using a lookup table of old colors to new ones (about 514 uses across 57 files), and fixes the charts so they read correctly on dark. This is the release sprint.
-3. Predictions and Dashboard:
-The 1,750px-wide predictions table becomes game cards with a win-probability bar, confidence badge and the lean highlighted.
-Team-color chips appear wherever a team is named.
-The dashboard shows today's slate and the real model accuracy at the top.
-4. Charts and Trends:
-One shared chart style; colors carry meaning (offense versus pitching) instead of nine unrelated colors.
-League-average reference lines and week-over-week changes.
-Team Trends' 18 identical stat boxes become three grouped panels with league ranks.
-
-"
-
-Sprints one and two above are completed.  Let's continue with sprints 3 and 4
+Fix first (functional and security)
+Any signed-up user can publish to your blog. The database rules only check that the post's author is the logged-in user (supabase/schema.sql:1183), and /blog/admin only checks that someone is logged in. A stranger could sign up and post spam or abuse under the AXScout name, and it goes into your sitemap. Add an is_admin flag on profiles, or a list of allowed author IDs, and check it in both the database rules and app/blog/admin/actions.ts.
+The contact form can be used to spam other people. app/api/contact/route.ts:183 sends a confirmation email to whatever address is typed in, and the only protection is a hidden spam-trap field. A bot could make your Resend account email strangers, which would damage your sending reputation. Add per-IP rate limiting, drop the confirmation email or add a captcha (e.g. Turnstile), and keep the user's text out of the subject line.
+The site uses the UTC date as "today." The dashboard's Today's Games and the predictions query both use new Date().toISOString().slice(0,10). From about 7–8pm Eastern, the dashboard switches to tomorrow's slate while tonight's games are still being played. Use the date in America/New_York.
+Predictions are tied to one model version. app/predictions/page.tsx:286 only shows version "0.2.0", so the page goes blank the moment a 0.3.0 run ships. Read the current version from the database or a config value.
+Ungraded results show as "Incorrect." When prediction_correct is null (for example, a postponed game), the results table shows a red "Incorrect" badge, which also undercounts accuracy. Show a neutral "Pending" or "Void" instead.
+The pitcher explorer loads every pitcher on every request and filters in memory, with no paging. It will slow down as more seasons are added. Filter in the database and page the results (around 50 rows).
+Only /pitchers has loading and error screens. If a database call fails elsewhere, the user gets a blank or broken page. Add loading.tsx and error.tsx at the app root, plus skeleton screens for dashboard, predictions and matchups.
+Compiled Python cache files (scripts/**/__pycache__/*.pyc) are checked into git. Remove them from tracking and add __pycache__/ to .gitignore.
+Content that's out of date
+The homepage "Coming Soon" section lists features you've already shipped: expected starters, injuries, market lines and rules-based predictions. Replace it with a live preview, such as today's top 3 predictions plus the current model accuracy. That is a much stronger first impression.
+The dashboard's "Model Accuracy" card says "Coming soon", but the predictions page already calculates it. Connect the card to that number.
+Overall accuracy mixes all model versions together. Show per-version accuracy, and the number of games graded next to each percentage so small samples are obvious.
+The predictions page has two sections both called "Prediction Performance". Merge them.
+Mobile (where you're reading this)
+The navigation bar has 9 links plus account links and no hamburger menu. On a phone it wraps into 3–4 rows. Add a mobile menu, group related links (e.g. "Trends ▾", "Pitchers ▾"), highlight the current page, and drop the "Logged In/Logged Out" label in favor of an account icon.
+The predictions table is 1,750px wide. That's the most important page and it's the worst on mobile. Matchups already uses a card-per-row layout on small screens (app/matchups/page.tsx:129); use the same pattern here. A card could show the game header, lean and win probability, a confidence chip, and an expandable "Why".
+Today's Games has the same problem: use stacked cards on mobile.
+Look and feel
+The charts were styled for a dark background. In components/charts/WeeklyMetricChart.tsx, points have a near-black outline (#0f172a) and the gridlines are a dark grey (#334155). On white cards they look heavy, and the pastel lines (#38bdf8, #a3e635) are hard to see. Use soft grey gridlines, white point outlines, and one darker accent color per section (blue for offense, another for pitching) instead of nine unrelated colors.
+The site has almost no brand identity. It's default Tailwind slate and blue with Geist, and the logo is plain text. Pick a brand accent color, put the Ax mark in the navbar, and define colors in globals.css @theme so every page uses the same palette.
+Stat cards are visually flat: 13 identical white boxes in a row on Team Trends. Add league rank or percentile ("OPS .742 · 8th"), a small up/down arrow versus the last 14 days, and green/red coloring for run differential.
+Show confidence visually: colored Low/Med/High chips and a small win-probability bar instead of a bare percentage.
+Team logos or team-colored chips next to abbreviations would make every table easier to scan.
+Personalize the defaults: Team Trends and Matchups default to PIT, Skenes and CHC. Use the user's favorite team when they're logged in.
+Use dark mode. Analytics and betting-adjacent users expect it, and the charts were evidently designed for it already.
+Maintainability
+app/matchups/page.tsx and app/pitchers/page.tsx pack whole tables into single lines of 1,000+ characters, which makes them hard to change or review. Split them into small components (DataTable, MetricTile, SampleBadge).
+The same formatting helpers (pct, num, formatDecimal) are written separately in several pages. Move them into lib/format.ts.
+recharts is used by the pitcher charts but not the weekly charts. Pick one so all charts look and behave the same.
+Because the navbar checks who is logged in on every page, even static pages like the homepage and legal pages are rendered on the server for every request. Moving that check into a small client component, or caching public pages, would make them faster.
+If I were picking three: lock down blog publishing, rate-limit the contact form, and redesign predictions for mobile. I can implement any of these in a follow-up.

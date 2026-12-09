@@ -19,6 +19,7 @@ import EmptyState from "@/components/ui/EmptyState";
 import SectionCard from "@/components/ui/SectionCard";
 import StarterArchetypeMatchups from "@/components/StarterArchetypeMatchups";
 import { getStarterArchetypeMatchupForScoutingReport } from "@/lib/data/archetype-matchups";
+import { easternDate } from "@/lib/dates";
 import { createPageMetadata } from "@/lib/metadata";
 import { createClient } from "@/lib/supabase/server";
 import type {
@@ -312,10 +313,7 @@ function hasEnoughEra(rows: RollingPitchingPlayerRow[]) {
 }
 
 function isoDateWithOffset(days: number) {
-  const value = new Date();
-  value.setUTCHours(0, 0, 0, 0);
-  value.setUTCDate(value.getUTCDate() + days);
-  return value.toISOString().slice(0, 10);
+  return easternDate(days);
 }
 
 function selectMatchupGame(games: MatchupGameRow[]) {

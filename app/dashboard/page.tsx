@@ -10,6 +10,7 @@ import Card from "@/components/ui/Card";
 import SectionCard from "@/components/ui/SectionCard";
 import Stat from "@/components/ui/Stat";
 import { getModelAccuracy } from "@/lib/data/predictions";
+import { easternDate } from "@/lib/dates";
 import { createPageMetadata } from "@/lib/metadata";
 import { createClient } from "@/lib/supabase/server";
 
@@ -86,7 +87,7 @@ async function getTeamSeasonRows(supabase: Supabase) {
 }
 
 async function getTodaysGames(supabase: Supabase) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = easternDate();
   const { data, error } = await supabase
     .from("fact_games")
     .select(`
@@ -236,7 +237,7 @@ export default async function DashboardPage() {
           helperText={
             modelAccuracy ? (
               <Link href="/predictions" className="hover:text-accent">
-                {modelAccuracy.scored.toLocaleString("en-US")} games scored →
+                {modelAccuracy.scored.toLocaleString("en-US")} games graded →
               </Link>
             ) : (
               "No scored predictions yet"

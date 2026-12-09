@@ -133,7 +133,51 @@ export function formatGameDate(value: string | undefined) {
     : new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(date);
 }
 
+/** Rows with a real result. A null prediction_correct (postponed, not yet scored) is pending. */
+export function gradedRows(rows: PredictionResultRow[]) {
+  return rows.filter((row) => row.prediction_correct !== null);
+}
+
+/** Share of graded predictions that were correct; pending rows are ignored. */
 export function accuracy(rows: PredictionResultRow[]) {
-  if (!rows.length) return null;
-  return rows.filter((row) => row.prediction_correct).length / rows.length;
+  const graded = gradedRows(rows);
+  if (!graded.length) return null;
+  return graded.filter((row) => row.prediction_correct).length / graded.length;
+}
+
+export type VersionAccuracy = {
+  modelName: string;
+  modelVersion: string;
+  graded: number;
+  correct: number;
+  pending: number;
+  accuracy: number | null;
+  lastScoredAt: string;
+};
+
+/** Accuracy per model name + version, most recently scored version first. */
+export function accuracyByVersion(rows: PredictionResultRow[]): VersionAccuracy[] {
+  const groups = new Map<string, VersionAccuracy>();
+  for (const row of rows) {
+    const key = `${row.model_name}@${row.model_version}`;
+    const group = groups.get(key) ?? {
+      modelName: row.model_name,
+      modelVersion: row.model_version,
+      graded: 0,
+      correct: 0,
+      pending: 0,
+      accuracy: null,
+      lastScoredAt: row.scored_at,
+    };
+    if (row.prediction_correct === null) group.pending += 1;
+    else {
+      group.graded += 1;
+      if (row.prediction_correct) group.correct += 1;
+    }
+    if (row.scored_at > group.lastScoredAt) group.lastScoredAt = row.scored_at;
+    groups.set(key, group);
+  }
+  return [...groups.values()]
+    .map((group) => ({ ...group, accuracy: group.graded ? group.correct / group.graded : null }))
+    .sort((a, b) => b.lastScoredAt.localeCompare(a.lastScoredAt));
 }

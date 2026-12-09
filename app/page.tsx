@@ -116,7 +116,7 @@ async function ModelAccuracyStat() {
         {accuracy ? `${Math.round(accuracy.accuracy * 100)}%` : "--"}
       </dd>
       <dd className="mt-1 text-xs text-fg-subtle">
-        {accuracy ? `${accuracy.scored.toLocaleString("en-US")} games scored` : "Tracking starts with the next slate"}
+        {accuracy ? `${accuracy.scored.toLocaleString("en-US")} games graded`: "Tracking starts with the next slate"}
       </dd>
     </>
   );
