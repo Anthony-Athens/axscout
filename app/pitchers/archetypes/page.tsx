@@ -5,9 +5,8 @@ import Badge from "@/components/ui/Badge";
 import { buttonClasses } from "@/components/ui/Button";
 import EmptyState from "@/components/ui/EmptyState";
 import { PitchMixBar } from "@/components/ui/PitchTypeChip";
-import { listPitcherArchetypes, listPitchers } from "@/lib/data/pitchers";
+import { getArchetypePitchMixes, listPitcherArchetypes } from "@/lib/data/pitchers";
 import { createPageMetadata } from "@/lib/metadata";
-import { archetypePitchMix } from "@/lib/pitcher-explorer";
 
 export const metadata = createPageMetadata({
   title: "Archetype Library | MLB Pitcher Archetypes",
@@ -20,7 +19,8 @@ const reviewedDescription = (value: string | null) =>
   value && !value.startsWith("A data-driven arsenal cluster") ? value : "Description pending review.";
 
 export default async function PitcherArchetypesPage() {
-  const [result, pitchersResult] = await Promise.all([listPitcherArchetypes(), listPitchers()]);
+  const result = await listPitcherArchetypes();
+  const mixes = await getArchetypePitchMixes(result.data.map((item) => item.archetypeId));
 
   return (
     <div className="min-w-0 space-y-6 sm:space-y-8">
@@ -45,7 +45,7 @@ export default async function PitcherArchetypesPage() {
       {result.data.length ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {result.data.map((item) => {
-            const mix = archetypePitchMix(pitchersResult.data, item.archetypeId);
+            const mix = mixes.data.get(item.archetypeId) ?? [];
             return (
               <article
                 key={item.archetypeId}

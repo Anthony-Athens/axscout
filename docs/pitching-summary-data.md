@@ -41,6 +41,8 @@ The current season is selected from `PITCHING_SUMMARY_SEASON`, then `SEASON_STAR
 ENABLE_PITCHING_SUMMARY=true
 ```
 
+The weekly team Statcast pipeline (`build_team_weekly_statcast_pipeline`) also fills team weekly ERA and WHIP for the weeks it rebuilds, using the same formulas, so those values no longer depend on this pipeline running afterward. See `docs/team-weekly-statcast.md`.
+
 The flag defaults to `false`. All official source requests complete before aggregate rows are modified. Source failures are recorded in `data_refresh_runs` and leave existing pitching aggregate values unchanged.
 
 ## Limitations

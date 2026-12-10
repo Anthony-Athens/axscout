@@ -4,7 +4,7 @@ import PitcherMapChart from "@/components/charts/PitcherMapChart";
 import PageHeader from "@/components/layout/PageHeader";
 import Button, { buttonClasses } from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/Field";
-import { getPitcherMapFilters, getPitcherMapPoints, type PitcherMapFilters } from "@/lib/data/pitchers";
+import { getPitcherMapData, type PitcherMapFilters, type PitcherMapSearch } from "@/lib/data/pitchers";
 import { createPageMetadata } from "@/lib/metadata";
 
 export const metadata = createPageMetadata({
@@ -14,7 +14,7 @@ export const metadata = createPageMetadata({
   path: "/pitchers/map",
 });
 
-type Search = { q?: string; season?: string; archetype?: string; role?: string };
+type Search = PitcherMapSearch;
 
 const AXES_NOTE =
   "The X and Y axes represent model similarity space and should not be interpreted as direct baseball metrics.";
@@ -86,18 +86,9 @@ function MapUnavailable() {
 
 export default async function PitcherMapPage({ searchParams }: { searchParams: Promise<Search> }) {
   const filters = await searchParams;
-  const result = await getPitcherMapPoints();
-  const options = getPitcherMapFilters(result.data);
-  const selectedSeason = filters.season ?? options.seasons[0]?.toString();
-  const points = result.data.filter(
-    (point) =>
-      (!filters.q || point.fullName.toLowerCase().includes(filters.q.toLowerCase())) &&
-      (!selectedSeason || point.season === Number(selectedSeason)) &&
-      (!filters.archetype || point.archetypeId === filters.archetype) &&
-      (!filters.role ||
-        point.starterShare === null ||
-        (filters.role === "starter" ? point.starterShare >= 0.5 : point.starterShare < 0.5))
-  );
+  const result = await getPitcherMapData(filters);
+  const { points, options, hasMapData } = result.data;
+  const selectedSeason = result.data.selectedSeason?.toString();
 
   return (
     <div className="space-y-8">
@@ -117,7 +108,7 @@ export default async function PitcherMapPage({ searchParams }: { searchParams: P
         </nav>
       </div>
 
-      {result.data.length ? (
+      {hasMapData ? (
         <>
           <aside className="rounded-card border border-accent/30 bg-accent/10 p-5 text-sm leading-6 text-fg-muted">
             Nearby pitchers have more similar arsenal and pitch-profile characteristics. {AXES_NOTE}

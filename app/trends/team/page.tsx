@@ -251,9 +251,9 @@ export default async function TeamTrendsPage({
   const offenseLeague = (key: keyof WeeklyOffense) => weeklyLeagueAverage(leagueOffense, key);
   const pitchingLeague = (key: keyof WeeklyPitching) => weeklyLeagueAverage(leaguePitching, key);
 
-  // Weekly ERA and WHIP aren't populated by the weekly pipeline yet. Show
-  // runs allowed per game (from game results) in ERA's place, and leave WHIP
-  // out until it has data, instead of showing "Coming soon" tiles.
+  // Weekly ERA and WHIP come from official MLB summaries. If a team's weeks
+  // have none yet, show runs allowed per game (from game results) in ERA's
+  // place and leave WHIP out, instead of showing "Coming soon" tiles.
   const eraChart = chartData(pitching, "era", pitchingLeague("era"));
   const whipChart = chartData(pitching, "whip", pitchingLeague("whip"));
   const hasWeeklyEra = hasWeeklyValues(eraChart);

@@ -12,7 +12,12 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { getModelAccuracy, getUpcomingPredictionItems, pickTopLeans } from "@/lib/data/predictions";
 import { createPageMetadata } from "@/lib/metadata";
 import { SITE_URL } from "@/lib/site";
-import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
+
+// Prerendered and rebuilt in the background at most every 5 minutes instead of
+// on every request. Nothing here is per-user, so it reads with the cookie-free
+// public client; the navbar's signed-in state is handled in the browser.
+export const revalidate = 300;
 
 const description =
   "Explore MLB team trends, player analytics, scouting reports, predictions, injuries, expected starters, and market-aware baseball insights with AXScout.";
@@ -108,7 +113,7 @@ const dataSources = [
 ];
 
 async function ModelAccuracyStat() {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const accuracy = await getModelAccuracy(supabase);
   return (
     <>
@@ -123,7 +128,7 @@ async function ModelAccuracyStat() {
 }
 
 async function TopLeans() {
-  const supabase = await createClient();
+  const supabase = createPublicClient();
   const items = await getUpcomingPredictionItems(supabase, 30);
   const leans = pickTopLeans(items, 3);
 

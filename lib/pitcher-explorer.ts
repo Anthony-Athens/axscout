@@ -100,7 +100,10 @@ export function activeFilterCount(search: PitcherExplorerSearch) {
  * primary pitch is each type (one row per pitcher-season, latest window).
  * Derived from existing profile fields; no pitch-level query needed.
  */
-export function archetypePitchMix(rows: PitcherProfile[], archetypeId: string) {
+export function archetypePitchMix(
+  rows: Pick<PitcherProfile, "mlbPlayerId" | "season" | "archetypeId" | "primaryPitchType">[],
+  archetypeId: string
+) {
   const seen = new Set<string>();
   const counts = new Map<string, number>();
   for (const row of rows) {

@@ -1,6 +1,7 @@
 import "server-only";
 
 import {
+  archetypePitchMix,
   DEFAULT_MIN_PITCHES,
   parseSort,
   sortPitchers,
@@ -126,19 +127,6 @@ async function hydrateProfiles(rows: ProfileRow[]): Promise<PitcherProfile[]> {
 
 const PROFILE_COLUMNS =
   "mlb_player_id,season,period_start,period_end,total_pitches,starter_share,primary_pitch_type,primary_pitch_usage,secondary_pitch_type,fastball_velocity,overall_whiff_rate,overall_csw_rate,overall_xwoba_allowed,primary_archetype_id,archetype_probability,outlier_score,map_x,map_y,feature_version,model_version,refreshed_at";
-
-export async function listPitchers(): Promise<DataResult<PitcherProfile[]>> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("pitcher_profiles")
-    .select(PROFILE_COLUMNS)
-    .order("season", { ascending: false })
-    .order("period_end", { ascending: false })
-    .order("total_pitches", { ascending: false })
-    .limit(1000);
-  if (error) return { data: [], error: error.message };
-  return { data: await hydrateProfiles((data ?? []) as ProfileRow[]), error: null };
-}
 
 /** Latest profile window for one pitcher. */
 export async function getPitcherProfile(playerId: number): Promise<DataResult<PitcherProfile | null>> {
@@ -331,39 +319,191 @@ export async function listPitcherArchetypes(): Promise<DataResult<PitcherArchety
   return { data: rows.map((row) => ({ archetypeId: row.archetype_id, name: row.archetype_name, slug: row.archetype_slug, shortDescription: row.short_description, season: row.season, modelVersion: row.model_version, featureVersion: row.feature_version, pitcherCount: row.pitcher_count ?? 0, representativeMlbPlayerId: row.representative_mlb_player_id, representativeName: row.representative_mlb_player_id ? playerMap.get(row.representative_mlb_player_id) ?? null : null, silhouetteScore: row.silhouette_score, features: featureRows.filter((feature) => feature.archetype_id === row.archetype_id).map((feature) => ({ name: feature.feature_name, mean: feature.feature_mean, stddev: feature.feature_stddev, leaguePercentile: feature.league_percentile, importanceRank: feature.importance_rank })) })), error: null };
 }
 
-export async function getPitcherMapPoints(): Promise<DataResult<PitcherMapPoint[]>> {
-  const result = await listPitchers();
-  const latestByPitcherSeason = new Map<string, PitcherProfile>();
-  for (const profile of result.data) {
-    const key = `${profile.mlbPlayerId}-${profile.season}`;
-    if (!latestByPitcherSeason.has(key)) latestByPitcherSeason.set(key, profile);
+/** PostgREST returns at most 1,000 rows per request; read larger sets in pages. */
+const FETCH_PAGE_SIZE = 1000;
+/** Safety cap so a runaway table can't stall a page render. */
+const FETCH_MAX_ROWS = 20000;
+
+type PageResult<T> = { data: T[] | null; error: { message: string } | null };
+
+async function fetchAllRows<T>(
+  page: (from: number, to: number) => PromiseLike<PageResult<T>>
+): Promise<DataResult<T[]>> {
+  const rows: T[] = [];
+  for (let from = 0; from < FETCH_MAX_ROWS; from += FETCH_PAGE_SIZE) {
+    const { data, error } = await page(from, from + FETCH_PAGE_SIZE - 1);
+    if (error) return { data: rows, error: error.message };
+    rows.push(...(data ?? []));
+    if (!data || data.length < FETCH_PAGE_SIZE) break;
   }
-  return {
-    data: [...latestByPitcherSeason.values()]
-      .filter((profile): profile is PitcherProfile & { mapX: number; mapY: number } => profile.mapX !== null && profile.mapY !== null)
-      .map((profile) => ({
-        mlbPlayerId: profile.mlbPlayerId, fullName: profile.fullName,
-        season: profile.season, mapX: profile.mapX, mapY: profile.mapY,
-        archetypeId: profile.archetypeId, archetypeName: profile.archetypeName,
-        primaryPitchType: profile.primaryPitchType,
-        fastballVelocity: profile.fastballVelocity,
-        overallWhiffRate: profile.overallWhiffRate,
-        archetypeProbability: profile.archetypeProbability,
-        starterShare: profile.starterShare,
-      })),
-    error: result.error,
-  };
+  return { data: rows, error: null };
 }
 
-export function getPitcherMapFilters(points: PitcherMapPoint[]): PitcherMapFilters {
-  const archetypes = new Map<string, string>();
-  for (const point of points) {
-    if (point.archetypeId && point.archetypeName) archetypes.set(point.archetypeId, point.archetypeName);
+export type ArchetypePitchMix = ReturnType<typeof archetypePitchMix>;
+
+/**
+ * Arsenal fingerprints for several archetypes at once. Reads only the four
+ * columns the fingerprint needs, for profiles in those archetypes, instead of
+ * loading and hydrating whole pitcher profiles.
+ */
+export async function getArchetypePitchMixes(archetypeIds: string[]): Promise<DataResult<Map<string, ArchetypePitchMix>>> {
+  const mixes = new Map<string, ArchetypePitchMix>();
+  if (!archetypeIds.length) return { data: mixes, error: null };
+  const supabase = await createClient();
+  type Row = { mlb_player_id: number; season: number; primary_archetype_id: string; primary_pitch_type: string };
+  const result = await fetchAllRows<Row>((from, to) =>
+    supabase
+      .from("pitcher_profiles")
+      .select("mlb_player_id,season,primary_archetype_id,primary_pitch_type")
+      .in("primary_archetype_id", archetypeIds)
+      .not("primary_pitch_type", "is", null)
+      .order("season", { ascending: false })
+      .order("period_end", { ascending: false })
+      .order("mlb_player_id", { ascending: true })
+      .range(from, to)
+  );
+  const rows = result.data.map((row) => ({
+    mlbPlayerId: row.mlb_player_id,
+    season: row.season,
+    archetypeId: row.primary_archetype_id,
+    primaryPitchType: row.primary_pitch_type,
+  }));
+  for (const id of archetypeIds) mixes.set(id, archetypePitchMix(rows, id));
+  return { data: mixes, error: result.error };
+}
+
+export type PitcherMapSearch = { q?: string; season?: string; archetype?: string; role?: string };
+
+export type PitcherMapData = {
+  points: PitcherMapPoint[];
+  options: PitcherMapFilters;
+  selectedSeason: number | null;
+  /** Whether any season has stored map coordinates at all. */
+  hasMapData: boolean;
+};
+
+/** Seasons that have map coordinates, newest first (one tiny query per season). */
+async function mapSeasons(supabase: Awaited<ReturnType<typeof createClient>>) {
+  const seasons: number[] = [];
+  for (let i = 0; i < 25; i += 1) {
+    let query = supabase.from("pitcher_profiles").select("season").not("map_x", "is", null).not("map_y", "is", null);
+    if (seasons.length) query = query.lt("season", seasons[seasons.length - 1]);
+    const { data, error } = await query.order("season", { ascending: false }).limit(1);
+    if (error) return { seasons, error: error.message };
+    const season = (data?.[0] as { season: number } | undefined)?.season;
+    if (season === undefined) break;
+    seasons.push(season);
   }
+  return { seasons, error: null };
+}
+
+/**
+ * Pitcher map for one season. The season and name search run in the database
+ * and only the columns the chart needs are read; filter options come from
+ * small lookups rather than from every profile. Archetype and role filters
+ * apply to each pitcher's latest window, as before.
+ */
+export async function getPitcherMapData(search: PitcherMapSearch): Promise<DataResult<PitcherMapData>> {
+  const supabase = await createClient();
+  const seasonsResult = await mapSeasons(supabase);
+  const seasons = seasonsResult.seasons;
+  const requested = Number(search.season);
+  const selectedSeason = seasons.includes(requested) ? requested : seasons[0] ?? null;
+  const emptyOptions: PitcherMapFilters = { seasons, archetypes: [], hasRoleData: false };
+  if (selectedSeason === null) {
+    return {
+      data: { points: [], options: emptyOptions, selectedSeason, hasMapData: false },
+      error: seasonsResult.error,
+    };
+  }
+
+  const query = search.q?.trim().replace(/[%_*\\]/g, "");
+  type Row = {
+    mlb_player_id: number; season: number; map_x: number; map_y: number;
+    primary_archetype_id: string | null; primary_pitch_type: string | null;
+    fastball_velocity: number | null; overall_whiff_rate: number | null;
+    archetype_probability: number | null; starter_share: number | null;
+    dim_players: { full_name: string | null } | { full_name: string | null }[] | null;
+  };
+  const [pointsResult, archetypesResult, roleResult] = await Promise.all([
+    fetchAllRows<Row>((from, to) => {
+      let builder = supabase
+        .from("pitcher_profiles")
+        .select(
+          "mlb_player_id,season,map_x,map_y,primary_archetype_id,primary_pitch_type,fastball_velocity," +
+            "overall_whiff_rate,archetype_probability,starter_share,dim_players!inner(full_name)"
+        )
+        .eq("season", selectedSeason)
+        .not("map_x", "is", null)
+        .not("map_y", "is", null);
+      if (query) builder = builder.ilike("dim_players.full_name", `%${query}%`);
+      return builder
+        .order("mlb_player_id", { ascending: true })
+        .order("period_end", { ascending: false })
+        .order("total_pitches", { ascending: false })
+        .range(from, to) as unknown as PromiseLike<PageResult<Row>>;
+    }),
+    supabase.from("pitcher_archetypes").select("archetype_id,archetype_name").eq("season", selectedSeason),
+    supabase
+      .from("pitcher_profiles")
+      .select("mlb_player_id")
+      .eq("season", selectedSeason)
+      .not("map_x", "is", null)
+      .not("starter_share", "is", null)
+      .limit(1),
+  ]);
+
+  const archetypeNames = new Map(
+    ((archetypesResult.data ?? []) as { archetype_id: string; archetype_name: string }[]).map((row) => [
+      row.archetype_id,
+      row.archetype_name,
+    ])
+  );
+
+  // Rows are ordered by pitcher, newest window first: keep the first of each.
+  const latest = new Map<number, Row>();
+  for (const row of pointsResult.data) if (!latest.has(row.mlb_player_id)) latest.set(row.mlb_player_id, row);
+
+  const points: PitcherMapPoint[] = [...latest.values()]
+    .map((row) => {
+      const player = Array.isArray(row.dim_players) ? row.dim_players[0] : row.dim_players;
+      return {
+        mlbPlayerId: row.mlb_player_id,
+        fullName: player?.full_name ?? `MLB pitcher ${row.mlb_player_id}`,
+        season: row.season,
+        mapX: Number(row.map_x),
+        mapY: Number(row.map_y),
+        archetypeId: row.primary_archetype_id,
+        archetypeName: row.primary_archetype_id ? archetypeNames.get(row.primary_archetype_id) ?? null : null,
+        primaryPitchType: row.primary_pitch_type,
+        fastballVelocity: row.fastball_velocity,
+        overallWhiffRate: row.overall_whiff_rate,
+        archetypeProbability: row.archetype_probability,
+        starterShare: row.starter_share,
+      };
+    })
+    .filter(
+      (point) =>
+        (!search.archetype || point.archetypeId === search.archetype) &&
+        (!search.role ||
+          point.starterShare === null ||
+          (search.role === "starter" ? point.starterShare >= 0.5 : point.starterShare < 0.5))
+    );
+
   return {
-    seasons: [...new Set(points.map((point) => point.season))].sort((a, b) => b - a),
-    archetypes: [...archetypes].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
-    hasRoleData: points.some((point) => point.starterShare !== null),
+    data: {
+      points,
+      selectedSeason,
+      hasMapData: true,
+      options: {
+        seasons,
+        archetypes: [...archetypeNames]
+          .map(([id, name]) => ({ id, name }))
+          .sort((a, b) => a.name.localeCompare(b.name)),
+        hasRoleData: Boolean(roleResult.data?.length),
+      },
+    },
+    error: pointsResult.error ?? archetypesResult.error?.message ?? seasonsResult.error,
   };
 }
 
