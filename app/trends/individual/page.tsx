@@ -12,7 +12,7 @@ import TeamChip from "@/components/ui/TeamChip";
 import { createPageMetadata } from "@/lib/metadata";
 import { createClient } from "@/lib/supabase/server";
 import { MISSING, num as formatNum, rate, signed, toNumber, type Numberish } from "@/lib/format";
-import { chartData, weeklyLeagueAverage } from "@/lib/trends";
+import { chartData, leagueRank, weeklyLeagueAverage } from "@/lib/trends";
 
 export const metadata = createPageMetadata({
   title: "Player Trends",
@@ -99,6 +99,57 @@ function weekDelta(
     direction: Math.abs(diff) < 10 ** -digits / 2 ? "flat" : diff > 0 ? "up" : "down",
     higherIsBetter,
   };
+}
+
+/**
+ * Ranks compare a player with regulars, not with call-ups who have a handful
+ * of plate appearances. A player qualifies with at least this share of the
+ * season's leading workload, so the bar scales from April to September:
+ * hitters need 40% of the PA leader's plate appearances (about 300 PA over a
+ * full season), pitchers 25% of the leader's batters faced (about 50 innings,
+ * which keeps regular relievers in).
+ */
+const OFFENSE_QUALIFY_SHARE = 0.4;
+const PITCHING_QUALIFY_SHARE = 0.25;
+
+type Supabase = Awaited<ReturnType<typeof createClient>>;
+
+/** Qualified players for one season, plus the workload needed to qualify. */
+async function qualifiedPool<T>(
+  supabase: Supabase,
+  table: "agg_player_offense_season" | "agg_player_pitching_season",
+  workloadColumn: "plate_appearances" | "batters_faced",
+  season: number,
+  share: number,
+  columns: string
+): Promise<{ rows: T[]; minimum: number } | null> {
+  const { data: leader } = await supabase
+    .from(table)
+    .select(workloadColumn)
+    .eq("season", season)
+    .not("mlb_player_id", "is", null)
+    .order(workloadColumn, { ascending: false, nullsFirst: false })
+    .limit(1)
+    .maybeSingle();
+  const most = toNumber((leader as Record<string, Numberish> | null)?.[workloadColumn]);
+  if (!most) return null;
+  const minimum = Math.max(Math.ceil(most * share), 1);
+  const { data, error } = await supabase
+    .from(table)
+    .select(columns)
+    .eq("season", season)
+    .not("mlb_player_id", "is", null)
+    .gte(workloadColumn, minimum)
+    .limit(1000);
+  if (error) return null;
+  return { rows: (data ?? []) as T[], minimum };
+}
+
+function qualifyNote(minimum: number | undefined, qualified: boolean, unit: string, group: string) {
+  if (minimum === undefined) return undefined;
+  return qualified
+    ? `Ranks among ${group} with ${minimum}+ ${unit} (1st = best).`
+    : `Below the ${minimum} ${unit} needed for league ranks.`;
 }
 
 function handedness(bats: string | null | undefined, throws: string | null | undefined) {
@@ -221,6 +272,42 @@ export default async function IndividualTrendsPage({
   const pitchingSeason = pitchingSeasonResult.data as PitchingSeason | null;
   const hands = handednessResult.data as { bats: string | null; throws: string | null } | null;
 
+  // League pools for ranks: qualified players in the same season.
+  const [offensePool, pitchingPool] = await Promise.all([
+    offenseSeason
+      ? qualifiedPool<OffenseSeason>(
+          supabase,
+          "agg_player_offense_season",
+          "plate_appearances",
+          offenseSeason.season,
+          OFFENSE_QUALIFY_SHARE,
+          "season, plate_appearances, batting_average, obp, slg, ops, home_runs, avg_exit_velocity"
+        )
+      : null,
+    pitchingSeason
+      ? qualifiedPool<PitchingSeason>(
+          supabase,
+          "agg_player_pitching_season",
+          "batters_faced",
+          pitchingSeason.season,
+          PITCHING_QUALIFY_SHARE,
+          "season, batters_faced, strikeouts, avg_pitch_speed, avg_spin_rate, era, whip"
+        )
+      : null,
+  ]);
+  const offenseQualified =
+    offensePool !== null && (toNumber(offenseSeason?.plate_appearances) ?? 0) >= offensePool.minimum;
+  const pitchingQualified =
+    pitchingPool !== null && (toNumber(pitchingSeason?.batters_faced) ?? 0) >= pitchingPool.minimum;
+  const offenseRank = (key: keyof OffenseSeason, higherIsBetter = true) =>
+    offenseQualified && offensePool
+      ? leagueRank(offensePool.rows.map((row) => toNumber(row[key])), toNumber(offenseSeason?.[key]), higherIsBetter)
+      : undefined;
+  const pitchingRank = (key: keyof PitchingSeason, higherIsBetter = true) =>
+    pitchingQualified && pitchingPool
+      ? leagueRank(pitchingPool.rows.map((row) => toNumber(row[key])), toNumber(pitchingSeason?.[key]), higherIsBetter)
+      : undefined;
+
   let offenseWeeklyQuery = supabase
     .from("agg_player_offense_weekly")
     .select(
@@ -288,11 +375,20 @@ export default async function IndividualTrendsPage({
   const offenseMetrics: PanelMetric[] = offenseSeason
     ? [
         { label: "Plate appearances", value: offenseSeason.plate_appearances ?? MISSING },
-        { label: "Batting avg", value: fixed(offenseSeason.batting_average, 3, true) },
-        { label: "OBP", value: fixed(offenseSeason.obp, 3, true) },
-        { label: "SLG", value: fixed(offenseSeason.slg, 3, true) },
-        { label: "Home runs", value: offenseSeason.home_runs ?? MISSING },
-        { label: "Exit velocity", value: fixed(offenseSeason.avg_exit_velocity, 1), unit: "mph" },
+        {
+          label: "Batting avg",
+          value: fixed(offenseSeason.batting_average, 3, true),
+          rank: offenseRank("batting_average"),
+        },
+        { label: "OBP", value: fixed(offenseSeason.obp, 3, true), rank: offenseRank("obp") },
+        { label: "SLG", value: fixed(offenseSeason.slg, 3, true), rank: offenseRank("slg") },
+        { label: "Home runs", value: offenseSeason.home_runs ?? MISSING, rank: offenseRank("home_runs") },
+        {
+          label: "Exit velocity",
+          value: fixed(offenseSeason.avg_exit_velocity, 1),
+          unit: "mph",
+          rank: offenseRank("avg_exit_velocity"),
+        },
       ]
     : [];
 
@@ -300,8 +396,10 @@ export default async function IndividualTrendsPage({
   const pitchingMetrics: PanelMetric[] = pitchingSeason
     ? [
         // Strikeouts is the lead metric when there's no ERA, so it isn't repeated here.
-        ...(hasEra ? [{ label: "Strikeouts", value: pitchingSeason.strikeouts ?? MISSING }] : []),
-        { label: "WHIP", value: fixed(pitchingSeason.whip, 2) },
+        ...(hasEra
+          ? [{ label: "Strikeouts", value: pitchingSeason.strikeouts ?? MISSING, rank: pitchingRank("strikeouts") }]
+          : []),
+        { label: "WHIP", value: fixed(pitchingSeason.whip, 2), rank: pitchingRank("whip", false) },
         { label: "Batters faced", value: pitchingSeason.batters_faced ?? MISSING },
         { label: "Walks", value: pitchingSeason.walks ?? MISSING },
         { label: "Hits allowed", value: pitchingSeason.hits_allowed ?? MISSING },
@@ -310,9 +408,15 @@ export default async function IndividualTrendsPage({
           label: "Pitch speed",
           value: fixed(pitchingSeason.avg_pitch_speed, 1),
           unit: "mph",
+          rank: pitchingRank("avg_pitch_speed"),
           delta: weekDelta(veloSeries, pitchingSeason.avg_pitch_speed, 1),
         },
-        { label: "Spin rate", value: fixed(pitchingSeason.avg_spin_rate, 0), unit: "rpm" },
+        {
+          label: "Spin rate",
+          value: fixed(pitchingSeason.avg_spin_rate, 0),
+          unit: "rpm",
+          rank: pitchingRank("avg_spin_rate"),
+        },
       ]
     : [];
 
@@ -348,10 +452,12 @@ export default async function IndividualTrendsPage({
             {offenseSeason && (
               <MetricPanel
                 title={`${offenseSeason.season} Offense`}
+                description={qualifyNote(offensePool?.minimum, offenseQualified, "PA", "hitters")}
                 tone="offense"
                 lead={{
                   label: "OPS",
                   value: fixed(offenseSeason.ops, 3, true),
+                  rank: offenseRank("ops"),
                   delta: weekDelta(opsSeries, offenseSeason.ops, 3, true, true),
                 }}
                 metrics={offenseMetrics}
@@ -360,11 +466,16 @@ export default async function IndividualTrendsPage({
             {pitchingSeason && (
               <MetricPanel
                 title={`${pitchingSeason.season} Pitching`}
+                description={qualifyNote(pitchingPool?.minimum, pitchingQualified, "batters faced", "pitchers")}
                 tone="pitching"
                 lead={
                   hasEra
-                    ? { label: "ERA", value: fixed(pitchingSeason.era, 2) }
-                    : { label: "Strikeouts", value: pitchingSeason.strikeouts ?? MISSING }
+                    ? { label: "ERA", value: fixed(pitchingSeason.era, 2), rank: pitchingRank("era", false) }
+                    : {
+                        label: "Strikeouts",
+                        value: pitchingSeason.strikeouts ?? MISSING,
+                        rank: pitchingRank("strikeouts"),
+                      }
                 }
                 metrics={pitchingMetrics}
               />

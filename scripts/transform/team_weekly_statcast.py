@@ -293,15 +293,14 @@ def build_team_pitching_weekly_rows(data: pd.DataFrame) -> list[dict]:
     rows["strikeouts"] = rows["strikeouts"].fillna(0).astype("int64")
     rows["avg_pitch_speed"] = rows["avg_pitch_speed"].round(2)
     rows["avg_spin_rate"] = rows["avg_spin_rate"].round(2)
-    rows["era"] = None
-    rows["whip"] = None
 
+    # ERA and WHIP come from official MLB summaries, added by the pipeline
+    # (see apply_team_weekly_pitching_rates). Leaving them out here keeps an
+    # upsert from wiping stored values when that source is unavailable.
     return _to_records(
         rows[
             GROUP_COLUMNS
             + [
-                "era",
-                "whip",
                 "strikeouts",
                 "avg_pitch_speed",
                 "avg_spin_rate",

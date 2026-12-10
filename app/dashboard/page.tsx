@@ -127,22 +127,21 @@ async function getPersonalization(supabase: Supabase, userId: string) {
   const abbreviations = favoriteTeams.map((team) => team.abbreviation);
 
   if (!abbreviations.length) {
-    return { teams, favoriteTeamIds, favoriteRows: [] };
+    return { teams, favoriteTeamIds, favoriteRows: [], league: { season: [], rolling: [] } };
   }
 
+  // Every team (30 rows each), so the cards can show league ranks.
   const [{ data: seasonData }, { data: rollingData }] = await Promise.all([
     supabase
       .from("agg_team_season")
       .select(
         "team_abbreviation, games_played, wins, losses, winning_percentage, runs_scored, runs_allowed, run_differential"
-      )
-      .in("team_abbreviation", abbreviations),
+      ),
     supabase
       .from("agg_team_rolling_14")
       .select(
         "team_abbreviation, games_played, wins, losses, winning_percentage, runs_scored_per_game, runs_allowed_per_game, run_differential_per_game"
-      )
-      .in("team_abbreviation", abbreviations),
+      ),
   ]);
 
   const favoriteRows = favoriteTeams.map((team) => {
@@ -166,7 +165,12 @@ async function getPersonalization(supabase: Supabase, userId: string) {
     };
   });
 
-  return { teams, favoriteTeamIds, favoriteRows };
+  return {
+    teams,
+    favoriteTeamIds,
+    favoriteRows,
+    league: { season: seasonData ?? [], rolling: rollingData ?? [] },
+  };
 }
 
 export default async function DashboardPage() {
@@ -279,7 +283,7 @@ export default async function DashboardPage() {
             title="My Teams"
             description="Season and recent form for your favorite teams."
           >
-            <FavoriteTeamsOverview teams={personalization.favoriteRows} />
+            <FavoriteTeamsOverview teams={personalization.favoriteRows} league={personalization.league} />
           </SectionCard>
         </div>
       )}

@@ -39,9 +39,20 @@ home runs, and runs continue to use the existing Statcast calculations.
 ## Pitching
 
 Strikeouts, average pitch speed, and average spin rate remain Statcast-derived.
-ERA and WHIP remain null because the current pipeline does not yet have a
-reliable weekly source for innings pitched, earned runs, hits allowed, and
-walks allowed. A future pitching source should populate those fields without
-changing the existing Statcast metrics.
+
+ERA and WHIP come from the official MLB Stats API `byDateRange` pitching
+summaries. For every week being loaded, the pipeline requests that week's
+pitcher lines (the current week is capped at the refresh end date), totals
+earned runs, walks, hits, and recorded outs per team, and applies:
+
+```text
+ERA  = earned_runs * 27 / outs
+WHIP = (walks + hits_allowed) * 3 / outs
+```
+
+A team with no official outs in a fetched week gets null ERA and WHIP. If any
+official request fails, the weekly rows are loaded without `era` and `whip`,
+so the values already stored are kept rather than wiped. The separate
+`build_pitching_summary_pipeline` still re-checks every stored week each day.
 
 No FanGraphs or Baseball-Reference summary endpoints are used.

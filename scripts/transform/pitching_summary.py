@@ -105,3 +105,42 @@ def build_team_pitching_updates(rows: list[dict]) -> list[dict]:
             )
 
     return updates
+
+
+def apply_team_weekly_pitching_rates(
+    weekly_rows: list[dict],
+    official_by_week: dict[tuple[str, str], list[dict]] | None,
+) -> list[dict]:
+    """Fill ERA and WHIP on weekly team pitching rows.
+
+    ``official_by_week`` maps ``(week_start_date, week_end_date)`` to the
+    official MLB byDateRange pitching rows for that week. When it is ``None``
+    (the official source failed), ``era`` and ``whip`` are left off every row
+    so an upsert keeps the values already stored. Keys stay uniform across
+    rows because bulk upserts null out columns missing from some rows.
+    """
+    if official_by_week is None:
+        return [
+            {key: value for key, value in row.items() if key not in {"era", "whip"}}
+            for row in weekly_rows
+        ]
+
+    rates: dict[tuple[str, str, str], dict] = {}
+    for week, source_rows in official_by_week.items():
+        for update in build_team_pitching_updates(source_rows):
+            rates[(*week, update["team_abbreviation"])] = update
+
+    enriched = []
+    for row in weekly_rows:
+        update = rates.get(
+            (
+                row.get("week_start_date"),
+                row.get("week_end_date"),
+                row.get("team_abbreviation"),
+            ),
+            {},
+        )
+        enriched.append(
+            {**row, "era": update.get("era"), "whip": update.get("whip")}
+        )
+    return enriched

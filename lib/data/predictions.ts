@@ -8,9 +8,11 @@ import {
 } from "@/lib/predictions";
 import { easternDate } from "@/lib/dates";
 import { toNumber } from "@/lib/format";
-import { createClient } from "@/lib/supabase/server";
+import type { createPublicClient } from "@/lib/supabase/public";
+import type { createClient } from "@/lib/supabase/server";
 
-type Supabase = Awaited<ReturnType<typeof createClient>>;
+/** Either the per-request (cookie) client or the cookie-free public one. */
+type Supabase = Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createPublicClient>;
 
 /**
  * Model family shown on the site. The version is not hard-coded: each game
